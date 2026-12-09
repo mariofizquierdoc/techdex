@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { ItemStatus } from "@prisma/client";
 import {
   ArrowRightLeftIcon,
+  MapPinIcon,
   PencilIcon,
   StickyNoteIcon,
   Trash2Icon,
@@ -26,12 +27,72 @@ import {
   assignItemAction,
   changeStatusAction,
   deleteItemAction,
+  moveItemAction,
   recordRepairAction,
   unassignItemAction,
 } from "../actions";
 
-type PersonOption = { id: string; name: string; jobTitle: string; location: string };
-type ItemSummary = { id: string; assetTag: string; status: ItemStatus; assigneeName: string | null };
+type PersonOption = { id: string; name: string; jobTitle: string; locationId: string };
+type LocationOption = { id: string; name: string };
+type ItemSummary = {
+  id: string;
+  assetTag: string;
+  status: ItemStatus;
+  assigneeName: string | null;
+  locationId: string | null;
+  /** Only items without history beyond their purchase can be deleted. */
+  deletable: boolean;
+};
+
+// Radix Select can't hold an empty value; this stands for "no location / keep current".
+const NONE = "__none";
+
+function LocationSelect({
+  locations,
+  value,
+  defaultValue,
+  onValueChange,
+  error,
+  label = "Location",
+  hint,
+  noneLabel = "No location",
+}: {
+  locations: LocationOption[];
+  value?: string;
+  defaultValue?: string;
+  onValueChange?: (v: string) => void;
+  error?: string[];
+  label?: string;
+  hint?: string;
+  noneLabel?: string;
+}) {
+  const [inner, setInner] = React.useState(defaultValue || NONE);
+  const current = value !== undefined ? value || NONE : inner;
+  return (
+    <Field label={label} htmlFor="locationId" error={error} hint={hint}>
+      <input type="hidden" name="locationId" value={current === NONE ? "" : current} />
+      <Select
+        value={current}
+        onValueChange={(v) => {
+          setInner(v);
+          onValueChange?.(v === NONE ? "" : v);
+        }}
+      >
+        <SelectTrigger id="locationId" className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={NONE}>{noneLabel}</SelectItem>
+          {locations.map((l) => (
+            <SelectItem key={l.id} value={l.id}>
+              {l.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Field>
+  );
+}
 
 const today = () => toDateInput(new Date());
 
@@ -51,9 +112,17 @@ function NotesField({ label = "Notes", error, required = false, placeholder }: {
   );
 }
 
-function AssignFields({ people, error }: { people: PersonOption[]; error: Record<string, string[] | undefined> }) {
+function AssignFields({
+  people,
+  locations,
+  error,
+}: {
+  people: PersonOption[];
+  locations: LocationOption[];
+  error: Record<string, string[] | undefined>;
+}) {
   const [jobTitle, setJobTitle] = React.useState("");
-  const [location, setLocation] = React.useState("");
+  const [locationId, setLocationId] = React.useState("");
 
   return (
     <>
@@ -63,7 +132,7 @@ function AssignFields({ people, error }: { people: PersonOption[]; error: Record
           onValueChange={(id) => {
             const p = people.find((x) => x.id === id);
             setJobTitle(p?.jobTitle ?? "");
-            setLocation(p?.location ?? "");
+            setLocationId(p?.locationId ?? "");
           }}
         >
           <SelectTrigger id="personId" className="w-full">
@@ -79,12 +148,10 @@ function AssignFields({ people, error }: { people: PersonOption[]; error: Record
         </Select>
       </Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Job title" htmlFor="jobTitle" error={error.jobTitle}>
+        <Field label="Job title" htmlFor="jobTitle" error={error.jobTitle} hint="Also updates the person's title">
           <Input id="jobTitle" name="jobTitle" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} placeholder="Designer" />
         </Field>
-        <Field label="Location" htmlFor="location" error={error.location}>
-          <Input id="location" name="location" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="HQ, floor 2" />
-        </Field>
+        <LocationSelect locations={locations} value={locationId} onValueChange={setLocationId} error={error.locationId} />
       </div>
       <DateField error={error.occurredAt} />
       <NotesField error={error.notes} />
@@ -92,7 +159,15 @@ function AssignFields({ people, error }: { people: PersonOption[]; error: Record
   );
 }
 
-export function ItemActions({ item, people }: { item: ItemSummary; people: PersonOption[] }) {
+export function ItemActions({
+  item,
+  people,
+  locations,
+}: {
+  item: ItemSummary;
+  people: PersonOption[];
+  locations: LocationOption[];
+}) {
   const assigned = !!item.assigneeName;
   const retired = item.status === "RETIRED";
   const statusOptions = ITEM_STATUSES.filter((s) => s !== item.status && (s !== "IN_USE" || assigned));
@@ -115,7 +190,7 @@ export function ItemActions({ item, people }: { item: ItemSummary; people: Perso
           action={assignItemAction.bind(null, item.id)}
           submitLabel="Assign"
         >
-          {(s) => <AssignFields people={people} error={s.fieldErrors ?? {}} />}
+          {(s) => <AssignFields people={people} locations={locations} error={s.fieldErrors ?? {}} />}
         </ActionDialog>
       )}
 
@@ -147,6 +222,13 @@ export function ItemActions({ item, people }: { item: ItemSummary; people: Perso
                   </SelectContent>
                 </Select>
               </Field>
+              <LocationSelect
+                locations={locations}
+                label="Goes to"
+                noneLabel="Keep current location"
+                hint="e.g. the storeroom it's returned to"
+                error={s.fieldErrors?.locationId}
+              />
               <DateField error={s.fieldErrors?.occurredAt} />
               <NotesField error={s.fieldErrors?.notes} placeholder="Reason, condition on return…" />
             </>
@@ -170,9 +252,49 @@ export function ItemActions({ item, people }: { item: ItemSummary; people: Perso
             <>
               <DateField error={s.fieldErrors?.occurredAt} />
               <NotesField label="What was repaired *" required error={s.fieldErrors?.notes} placeholder="Replaced screen at vendor" />
+              <Field label="Cost" htmlFor="cost" error={s.fieldErrors?.cost} hint="Leave empty if free or under warranty">
+                <Input id="cost" name="cost" inputMode="decimal" placeholder="149.00" />
+              </Field>
               <Field label="New condition" htmlFor="condition" error={s.fieldErrors?.condition} hint="Leave empty to keep the current condition notes">
                 <Input id="condition" name="condition" placeholder="Good, 8/10" />
               </Field>
+            </>
+          )}
+        </ActionDialog>
+      )}
+
+      {!assigned && (
+        <ActionDialog
+          title="Move item"
+          description="Record that this item moved to another location."
+          trigger={
+            <Button variant="outline">
+              <MapPinIcon /> Move
+            </Button>
+          }
+          action={moveItemAction.bind(null, item.id)}
+          submitLabel="Move item"
+        >
+          {(s) => (
+            <>
+              <Field label="To *" htmlFor="locationId" error={s.fieldErrors?.locationId}>
+                <Select name="locationId">
+                  <SelectTrigger id="locationId" className="w-full">
+                    <SelectValue placeholder={locations.length ? "Choose a location" : "No locations — add one in Settings"} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {locations
+                      .filter((l) => l.id !== item.locationId)
+                      .map((l) => (
+                        <SelectItem key={l.id} value={l.id}>
+                          {l.name}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+              <DateField error={s.fieldErrors?.occurredAt} />
+              <NotesField error={s.fieldErrors?.notes} />
             </>
           )}
         </ActionDialog>
@@ -243,17 +365,19 @@ export function ItemActions({ item, people }: { item: ItemSummary; people: Perso
         </Link>
       </Button>
 
-      <ConfirmAction
-        title={`Delete ${item.assetTag}?`}
-        description="This permanently removes the item and its entire history. To keep the history, change its status to Retired instead."
-        confirmLabel="Delete"
-        action={() => deleteItemAction(item.id)}
-        trigger={
-          <Button variant="destructive" size="icon" aria-label="Delete item" title="Delete item">
-            <Trash2Icon />
-          </Button>
-        }
-      />
+      {item.deletable && (
+        <ConfirmAction
+          title={`Delete ${item.assetTag}?`}
+          description="Use this only for an item entered by mistake. Once an item has history it can't be deleted; retire it instead."
+          confirmLabel="Delete"
+          action={() => deleteItemAction(item.id)}
+          trigger={
+            <Button variant="destructive" size="icon" aria-label="Delete item" title="Delete item">
+              <Trash2Icon />
+            </Button>
+          }
+        />
+      )}
     </div>
   );
 }

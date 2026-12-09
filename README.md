@@ -29,13 +29,19 @@ Default seed accounts (change them in `.env` before seeding, or reset their pass
 Permissions are enforced in every server action (`requireAdmin()` in `src/lib/authz.ts`), not just hidden in the UI.
 
 ## Data model
-- **Person**: someone who can hold equipment (name, email, active). Deactivate people who leave; their history stays.
-- **Item**: asset tag, serial, category, brand/model, description, price, purchase date, current condition notes,
-  status (`In use`, `In storage`, `In repair`, `Retired`) and the current assignee + job title + location.
-- **ItemEvent**: the history. Each event has the real-world date it happened, notes, and for assignments a snapshot of
-  the person's job title and location at that time.
+- **Person**: someone who can hold equipment (name, email, current job title, active). Deactivate people who leave;
+  their history stays.
+- **Location**: a managed list of places (offices, floors, storerooms, "Remote"), edited under **Locations**.
+- **Item**: asset tag, serial, category, brand/model, description, free-form specs (e.g. RAM, CPU), price, purchase
+  date, invoice/PO number, warranty expiry, current condition, status (`In use`, `In storage`, `In repair`,
+  `Retired`) and current location.
+- **Assignment**: one row per holding period: item, person, job title and location at hand-over, start and end
+  date. The open row (no end date) is the current holder.
+- **ItemEvent**: the history. Each event has the real-world date it happened, notes, the assignment it belongs to,
+  the location after it, a repair cost for repairs, and from/to status only when the status changed. Items with
+  history can't be deleted; retire them instead.
 
-All changes to status, assignee or condition go through `src/lib/inventory.ts`, which writes the event and updates the
+All changes to status, assignee, location or condition go through `src/lib/inventory.ts`, which writes the event and updates the
 item in a single transaction.
 
 ## Scripts

@@ -23,6 +23,7 @@ enum EventType {
   PURCHASED
   ASSIGNED
   UNASSIGNED
+  MOVED
   REPAIRED
   STATUS_CHANGED
   NOTE
@@ -41,13 +42,15 @@ model User {
 
 /// People items can be assigned to.
 model Person {
-  id        String      @id @default(cuid())
-  name      String
-  email     String      @unique
-  active    Boolean     @default(true)
-  createdAt DateTime    @default(now())
-  items     Item[]
-  events    ItemEvent[]
+  id          String       @id @default(cuid())
+  name        String
+  email       String       @unique
+  /// Current job title; copied onto each Assignment at hand-over.
+  jobTitle    String?
+  active      Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  assignments Assignment[]
+  events      ItemEvent[]
 }
 
 model Category {
@@ -56,55 +59,96 @@ model Category {
   items Item[]
 }
 
+/// Managed list of places: offices, floors, storerooms, "Remote".
+model Location {
+  id          String       @id @default(cuid())
+  name        String       @unique
+  items       Item[]
+  assignments Assignment[]
+  events      ItemEvent[]
+}
+
 model Item {
-  id                 String      @id @default(cuid())
-  assetTag           String      @unique
-  serialNumber       String?     @unique
+  id                 String       @id @default(cuid())
+  assetTag           String       @unique
+  serialNumber       String?      @unique
   categoryId         String
-  category           Category    @relation(fields: [categoryId], references: [id])
+  category           Category     @relation(fields: [categoryId], references: [id])
   brand              String?
   model              String?
   description        String
-  /// Current condition notes, e.g. "screen cracked", "good 7/10".
-  notes              String?
-  status             ItemStatus  @default(IN_STORAGE)
+  /// Free-form specs, e.g. { "RAM": "16 GB", "CPU": "i7-1365U" }.
+  specs              Json?
+  /// Current condition, e.g. "screen cracked", "good 7/10".
+  condition          String?
+  status             ItemStatus   @default(IN_STORAGE)
   /// Stored in cents; SQLite has no exact decimal type.
   purchasePriceCents Int?
   purchasedAt        DateTime?
-  /// Current assignment, kept in sync with the latest ASSIGNED/UNASSIGNED event.
-  assigneeId         String?
-  assignee           Person?     @relation(fields: [assigneeId], references: [id])
-  jobTitle           String?
-  location           String?
-  createdAt          DateTime    @default(now())
-  updatedAt          DateTime    @updatedAt
+  invoiceNumber      String?
+  warrantyExpiresAt  DateTime?
+  /// Where the item physically is now, whether assigned or stored.
+  locationId         String?
+  location           Location?    @relation(fields: [locationId], references: [id])
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+  assignments        Assignment[]
   events             ItemEvent[]
 
   @@index([status])
-  @@index([assigneeId])
   @@index([categoryId])
+  @@index([locationId])
+  @@index([warrantyExpiresAt])
+}
+
+/// One row per holding period. endedAt = null is the current holder; at most one open row
+/// per item (enforced in src/lib/inventory.ts).
+model Assignment {
+  id         String      @id @default(cuid())
+  itemId     String
+  item       Item        @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  personId   String
+  person     Person      @relation(fields: [personId], references: [id])
+  /// Copy of the person's job title at hand-over.
+  jobTitle   String?
+  locationId String?
+  location   Location?   @relation(fields: [locationId], references: [id])
+  startedAt  DateTime
+  endedAt    DateTime?
+  createdAt  DateTime    @default(now())
+  events     ItemEvent[]
+
+  @@index([itemId, endedAt])
+  @@index([personId, endedAt])
 }
 
 /// Immutable history of everything that happened to an item.
 model ItemEvent {
-  id          String      @id @default(cuid())
-  itemId      String
-  item        Item        @relation(fields: [itemId], references: [id], onDelete: Cascade)
-  type        EventType
+  id           String      @id @default(cuid())
+  itemId       String
+  item         Item        @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  type         EventType
   /// When it happened in the real world (bought / repaired / handed over).
-  occurredAt  DateTime
-  personId    String?
-  person      Person?     @relation(fields: [personId], references: [id])
-  /// Snapshot of the assignee's job title and location at the time.
-  jobTitle    String?
-  location    String?
-  notes       String?
-  fromStatus  ItemStatus?
-  toStatus    ItemStatus?
-  createdById String
-  createdBy   User        @relation("EventAuthor", fields: [createdById], references: [id])
-  createdAt   DateTime    @default(now())
+  occurredAt   DateTime
+  personId     String?
+  person       Person?     @relation(fields: [personId], references: [id])
+  /// The holding period this event belongs to, if the item was assigned.
+  assignmentId String?
+  assignment   Assignment? @relation(fields: [assignmentId], references: [id])
+  /// Location after the event (PURCHASED, ASSIGNED, UNASSIGNED, MOVED).
+  locationId   String?
+  location     Location?   @relation(fields: [locationId], references: [id])
+  notes        String?
+  /// Repair cost in cents (REPAIRED).
+  costCents    Int?
+  /// Set only when the event changed the item's status.
+  fromStatus   ItemStatus?
+  toStatus     ItemStatus?
+  createdById  String
+  createdBy    User        @relation("EventAuthor", fields: [createdById], references: [id])
+  createdAt    DateTime    @default(now())
 
   @@index([itemId, occurredAt])
   @@index([personId])
+  @@index([assignmentId])
 }

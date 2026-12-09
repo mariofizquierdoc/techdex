@@ -9,6 +9,7 @@ import {
   assignSchema,
   formToObject,
   itemSchema,
+  moveSchema,
   noteSchema,
   repairSchema,
   statusSchema,
@@ -37,7 +38,7 @@ export async function createItemAction(_prev: ActionState, formData: FormData): 
 export async function updateItemAction(itemId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const state = await runAction(async () => {
     await requireAdmin();
-    await inventory.updateItem(itemId, itemSchema.omit({ notes: true }).parse(formToObject(formData)));
+    await inventory.updateItem(itemId, itemSchema.omit({ condition: true, locationId: true }).parse(formToObject(formData)));
   });
   if (!state.ok) return state;
   revalidateItem(itemId);
@@ -86,6 +87,15 @@ export async function changeStatusAction(itemId: string, _prev: ActionState, for
     const user = await requireAdmin();
     await inventory.changeStatus(itemId, statusSchema.parse(formToObject(formData)), user.id);
   }, "Status updated");
+  if (state.ok) revalidateItem(itemId);
+  return state;
+}
+
+export async function moveItemAction(itemId: string, _prev: ActionState, formData: FormData) {
+  const state = await runAction(async () => {
+    const user = await requireAdmin();
+    await inventory.moveItem(itemId, moveSchema.parse(formToObject(formData)), user.id);
+  }, "Item moved");
   if (state.ok) revalidateItem(itemId);
   return state;
 }

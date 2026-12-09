@@ -6,9 +6,9 @@ import { z } from "zod";
 import { AuthzError, requireAdmin } from "@/lib/authz";
 import { runAction, type ActionState } from "@/lib/action";
 import { db } from "@/lib/db";
-import { DomainError, deleteCategory } from "@/lib/inventory";
+import { DomainError, deleteCategory, deleteLocation } from "@/lib/inventory";
 import { ROLES } from "@/lib/labels";
-import { categorySchema, formToObject, passwordSchema, userSchema } from "@/lib/validation";
+import { categorySchema, formToObject, locationSchema, passwordSchema, userSchema } from "@/lib/validation";
 
 // ---------- Categories ----------
 
@@ -32,6 +32,32 @@ export async function deleteCategoryAction(categoryId: string): Promise<ActionSt
     await requireAdmin();
     await deleteCategory(categoryId);
   }, "Category deleted");
+  if (state.ok) revalidatePath("/", "layout");
+  return state;
+}
+
+// ---------- Locations ----------
+
+export async function saveLocationAction(
+  locationId: string | null,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const state = await runAction(async () => {
+    await requireAdmin();
+    const data = locationSchema.parse(formToObject(formData));
+    if (locationId) await db.location.update({ where: { id: locationId }, data });
+    else await db.location.create({ data });
+  }, locationId ? "Location renamed" : "Location added");
+  if (state.ok) revalidatePath("/", "layout");
+  return state;
+}
+
+export async function deleteLocationAction(locationId: string): Promise<ActionState> {
+  const state = await runAction(async () => {
+    await requireAdmin();
+    await deleteLocation(locationId);
+  }, "Location deleted");
   if (state.ok) revalidatePath("/", "layout");
   return state;
 }

@@ -15,7 +15,8 @@ export async function savePersonAction(
   const state = await runAction(
     async () => {
       await requireAdmin();
-      const data = personSchema.parse(formToObject(formData));
+      const parsed = personSchema.parse(formToObject(formData));
+      const data = { ...parsed, jobTitle: parsed.jobTitle ?? null };
       if (personId) await db.person.update({ where: { id: personId }, data });
       else await db.person.create({ data });
     },

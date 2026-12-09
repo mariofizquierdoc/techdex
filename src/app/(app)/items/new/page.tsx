@@ -10,7 +10,10 @@ export const metadata = { title: "New item" };
 export default async function NewItemPage() {
   const user = await requireUser();
   if (user.role !== "ADMIN") redirect("/items");
-  const categories = await db.category.findMany({ orderBy: { name: "asc" } });
+  const [categories, locations] = await Promise.all([
+    db.category.findMany({ orderBy: { name: "asc" } }),
+    db.location.findMany({ orderBy: { name: "asc" } }),
+  ]);
 
   return (
     <div className="mx-auto grid max-w-3xl gap-4">
@@ -18,6 +21,7 @@ export default async function NewItemPage() {
       <ItemForm
         action={createItemAction}
         categories={categories}
+        locations={locations}
         defaults={{ purchasedAt: toDateInput(new Date()) }}
         cancelHref="/items"
       />

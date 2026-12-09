@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { savePersonAction, setPersonActiveAction } from "./actions";
 
-export function PersonDialog({ person }: { person?: { id: string; name: string; email: string } }) {
+export function PersonDialog({ person }: { person?: { id: string; name: string; email: string; jobTitle: string | null } }) {
   return (
     <ActionDialog
       title={person ? "Edit person" : "Add person"}
@@ -33,6 +33,9 @@ export function PersonDialog({ person }: { person?: { id: string; name: string; 
           </Field>
           <Field label="Email *" htmlFor="email" error={s.fieldErrors?.email}>
             <Input id="email" name="email" type="email" defaultValue={person?.email} required />
+          </Field>
+          <Field label="Job title" htmlFor="jobTitle" error={s.fieldErrors?.jobTitle} hint="Copied onto each new assignment">
+            <Input id="jobTitle" name="jobTitle" defaultValue={person?.jobTitle ?? ""} placeholder="Designer" />
           </Field>
         </>
       )}

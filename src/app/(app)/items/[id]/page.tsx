@@ -1,11 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeftIcon } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/status-badge";
 import { requireUser } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { formatCents, formatDate } from "@/lib/format";
+import { canDeleteItem } from "@/lib/inventory";
+import { specsEntries, warrantyState } from "@/lib/specs";
+import { timelineInclude, timelineOrder, toTimelineEvent } from "@/lib/timeline";
 import { ItemActions } from "./item-actions";
 import { Timeline } from "./timeline";
 
@@ -24,37 +28,51 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
     where: { id },
     include: {
       category: true,
-      assignee: true,
-      events: {
-        orderBy: [{ occurredAt: "desc" }, { createdAt: "desc" }],
-        include: { person: true, createdBy: { select: { name: true } } },
-      },
+      location: true,
+      assignments: { where: { endedAt: null }, include: { person: true, location: true } },
+      events: { orderBy: timelineOrder, include: timelineInclude },
     },
   });
   if (!item) notFound();
+  const current = item.assignments[0] ?? null;
 
-  // Active people + their most recent job title / location, to prefill the assign dialog.
-  const people = isAdmin
-    ? await db.person.findMany({
-        where: { active: true },
-        orderBy: { name: "asc" },
-        include: {
-          events: {
-            where: { type: "ASSIGNED" },
-            orderBy: { occurredAt: "desc" },
-            take: 1,
-            select: { jobTitle: true, location: true },
-          },
-        },
-      })
-    : [];
+  // Active people with their current title and last assignment location, to prefill the assign dialog.
+  const [people, locations, deletable] = await Promise.all([
+    isAdmin
+      ? db.person.findMany({
+          where: { active: true },
+          orderBy: { name: "asc" },
+          include: { assignments: { orderBy: { startedAt: "desc" }, take: 1, select: { locationId: true } } },
+        })
+      : [],
+    isAdmin ? db.location.findMany({ orderBy: { name: "asc" } }) : [],
+    isAdmin ? canDeleteItem(item.id) : false,
+  ]);
+
+  const warranty = warrantyState(item.warrantyExpiresAt);
+  const specs = specsEntries(item.specs);
 
   const details: [string, React.ReactNode][] = [
     ["Category", item.category.name],
     ["Brand / model", [item.brand, item.model].filter(Boolean).join(" ") || "—"],
     ["Serial number", item.serialNumber ?? "—"],
+    ["Location", item.location?.name ?? "—"],
     ["Purchase date", formatDate(item.purchasedAt)],
     ["Purchase price", formatCents(item.purchasePriceCents)],
+    ["Invoice / PO", item.invoiceNumber ?? "—"],
+    [
+      "Warranty until",
+      item.warrantyExpiresAt ? (
+        <span className="inline-flex items-center gap-2">
+          {formatDate(item.warrantyExpiresAt)}
+          {warranty === "expired" && <Badge variant="outline">Expired</Badge>}
+          {warranty === "soon" && <Badge variant="secondary">Expiring soon</Badge>}
+        </span>
+      ) : (
+        "—"
+      ),
+    ],
+    ...specs,
   ];
 
   return (
@@ -73,13 +91,21 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
           </div>
           {isAdmin && (
             <ItemActions
-              item={{ id: item.id, assetTag: item.assetTag, status: item.status, assigneeName: item.assignee?.name ?? null }}
+              item={{
+                id: item.id,
+                assetTag: item.assetTag,
+                status: item.status,
+                assigneeName: current?.person.name ?? null,
+                locationId: item.locationId,
+                deletable,
+              }}
               people={people.map((p) => ({
                 id: p.id,
                 name: p.name,
-                jobTitle: p.events[0]?.jobTitle ?? "",
-                location: p.events[0]?.location ?? "",
+                jobTitle: p.jobTitle ?? "",
+                locationId: p.assignments[0]?.locationId ?? "",
               }))}
+              locations={locations.map((l) => ({ id: l.id, name: l.name }))}
             />
           )}
         </div>
@@ -92,18 +118,20 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
               <CardTitle>Current assignment</CardTitle>
             </CardHeader>
             <CardContent>
-              {item.assignee ? (
+              {current ? (
                 <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
                   <dt className="text-muted-foreground">Assignee</dt>
                   <dd>
-                    <Link href={`/people/${item.assignee.id}`} className="font-medium hover:underline">
-                      {item.assignee.name}
+                    <Link href={`/people/${current.person.id}`} className="font-medium hover:underline">
+                      {current.person.name}
                     </Link>
                   </dd>
                   <dt className="text-muted-foreground">Job title</dt>
-                  <dd>{item.jobTitle ?? "—"}</dd>
+                  <dd>{current.jobTitle ?? "—"}</dd>
                   <dt className="text-muted-foreground">Location</dt>
-                  <dd>{item.location ?? "—"}</dd>
+                  <dd>{current.location?.name ?? "—"}</dd>
+                  <dt className="text-muted-foreground">Since</dt>
+                  <dd>{formatDate(current.startedAt)}</dd>
                 </dl>
               ) : (
                 <p className="text-sm text-muted-foreground">Not assigned to anyone.</p>
@@ -116,7 +144,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
               <CardTitle>Condition</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-sm whitespace-pre-wrap">{item.notes || <span className="text-muted-foreground">No notes.</span>}</p>
+              <p className="text-sm whitespace-pre-wrap">{item.condition || <span className="text-muted-foreground">No notes.</span>}</p>
             </CardContent>
           </Card>
 
@@ -142,21 +170,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
             <CardTitle>History</CardTitle>
           </CardHeader>
           <CardContent>
-            <Timeline
-              events={item.events.map((e) => ({
-                id: e.id,
-                type: e.type,
-                occurredAt: e.occurredAt,
-                personId: e.personId,
-                personName: e.person?.name ?? null,
-                jobTitle: e.jobTitle,
-                location: e.location,
-                notes: e.notes,
-                fromStatus: e.fromStatus,
-                toStatus: e.toStatus,
-                createdBy: e.createdBy.name,
-              }))}
-            />
+            <Timeline events={item.events.map((e) => toTimelineEvent(e))} />
           </CardContent>
         </Card>
       </div>

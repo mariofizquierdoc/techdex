@@ -36,6 +36,33 @@ const money = z
   .refine((v) => !v || /^\d+([.,]\d{1,2})?$/.test(v.trim()), "Enter an amount like 1299.99")
   .transform((v) => toCents(v));
 
+export const MAX_SPECS = 30;
+
+/** Specs arrive as a JSON object string from the specs editor's hidden input. */
+const specs = z
+  .string()
+  .optional()
+  .transform((v, ctx) => {
+    if (!v || !v.trim()) return undefined;
+    try {
+      return JSON.parse(v) as unknown;
+    } catch {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Specs are malformed" });
+      return z.NEVER;
+    }
+  })
+  .pipe(
+    z
+      .record(z.string().trim().min(1, "Spec names can't be empty").max(100), z.string().trim().max(200))
+      .refine((r) => Object.keys(r).length <= MAX_SPECS, `At most ${MAX_SPECS} specs`)
+      .optional(),
+  )
+  .transform((r) => {
+    if (!r) return undefined;
+    const entries = Object.entries(r).filter(([, v]) => v !== "");
+    return entries.length ? Object.fromEntries(entries) : undefined;
+  });
+
 const checkbox = z
   .string()
   .optional()
@@ -48,16 +75,21 @@ export const itemSchema = z.object({
   brand: optional(100),
   model: optional(100),
   description: required("Description", 500),
-  notes: optional(1000),
+  specs,
+  condition: optional(1000),
   purchasePrice: money,
   purchasedAt: optionalDate,
+  invoiceNumber: optional(100),
+  warrantyExpiresAt: optionalDate,
+  /** Initial location; only used when creating. Later moves go through events. */
+  locationId: optional(),
 });
 export type ItemInput = z.infer<typeof itemSchema>;
 
 export const assignSchema = z.object({
   personId: required("Person"),
   jobTitle: optional(100),
-  location: optional(100),
+  locationId: optional(),
   occurredAt: requiredDate("Date"),
   notes: optional(1000),
 });
@@ -65,6 +97,7 @@ export type AssignInput = z.infer<typeof assignSchema>;
 
 export const unassignSchema = z.object({
   toStatus: z.enum(["IN_STORAGE", "IN_REPAIR", "RETIRED"], { message: "Choose where the item goes" }),
+  locationId: optional(),
   occurredAt: requiredDate("Date"),
   notes: optional(1000),
 });
@@ -73,9 +106,17 @@ export type UnassignInput = z.infer<typeof unassignSchema>;
 export const repairSchema = z.object({
   occurredAt: requiredDate("Date"),
   notes: required("Repair details", 1000),
+  cost: money,
   condition: optional(1000),
 });
 export type RepairInput = z.infer<typeof repairSchema>;
+
+export const moveSchema = z.object({
+  locationId: required("Location"),
+  occurredAt: requiredDate("Date"),
+  notes: optional(1000),
+});
+export type MoveInput = z.infer<typeof moveSchema>;
 
 export const statusSchema = z.object({
   toStatus: z.enum(ITEM_STATUSES, { message: "Choose a status" }),
@@ -93,12 +134,17 @@ export type NoteInput = z.infer<typeof noteSchema>;
 
 export const personSchema = z.object({
   name: required("Name", 100),
+  jobTitle: optional(100),
   email: required("Email", 200).pipe(z.string().email("Enter a valid email")).transform((v) => v.toLowerCase()),
 });
 export type PersonInput = z.infer<typeof personSchema>;
 
 export const categorySchema = z.object({
   name: required("Name", 50),
+});
+
+export const locationSchema = z.object({
+  name: required("Name", 100),
 });
 
 const password = z.string().min(8, "Password must be at least 8 characters").max(200);

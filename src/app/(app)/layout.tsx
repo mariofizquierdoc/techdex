@@ -18,6 +18,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ...(user.role === "ADMIN"
       ? [
           { href: "/settings/categories", label: "Categories" },
+          { href: "/settings/locations", label: "Locations" },
           { href: "/settings/users", label: "Users" },
         ]
       : []),

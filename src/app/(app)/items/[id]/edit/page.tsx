@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { toDateInput } from "@/lib/format";
+import { specsEntries } from "@/lib/specs";
 import { updateItemAction } from "../../actions";
 import { ItemForm } from "../../item-form";
 
@@ -25,6 +26,7 @@ export default async function EditItemPage({ params }: { params: Promise<{ id: s
         isEdit
         action={updateItemAction.bind(null, item.id)}
         categories={categories}
+        locations={[]}
         cancelHref={`/items/${item.id}`}
         defaults={{
           assetTag: item.assetTag,
@@ -33,6 +35,9 @@ export default async function EditItemPage({ params }: { params: Promise<{ id: s
           brand: item.brand ?? "",
           model: item.model ?? "",
           description: item.description,
+          specs: specsEntries(item.specs),
+          invoiceNumber: item.invoiceNumber ?? "",
+          warrantyExpiresAt: toDateInput(item.warrantyExpiresAt),
           purchasePrice: item.purchasePriceCents != null ? (item.purchasePriceCents / 100).toFixed(2) : "",
           purchasedAt: toDateInput(item.purchasedAt),
         }}

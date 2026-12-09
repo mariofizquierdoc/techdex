@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Field, FormError, SubmitButton, useFormAction } from "@/components/form";
 import type { ActionState } from "@/lib/action";
+import { SpecsEditor } from "./specs-editor";
 
 export type ItemFormValues = {
   assetTag: string;
@@ -16,20 +17,26 @@ export type ItemFormValues = {
   brand: string;
   model: string;
   description: string;
-  notes: string;
+  specs: [string, string][];
+  condition: string;
   purchasePrice: string;
   purchasedAt: string;
+  invoiceNumber: string;
+  warrantyExpiresAt: string;
+  locationId: string;
 };
 
 export function ItemForm({
   action,
   categories,
+  locations,
   defaults,
   cancelHref,
   isEdit = false,
 }: {
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   categories: { id: string; name: string }[];
+  locations: { id: string; name: string }[];
   defaults?: Partial<ItemFormValues>;
   cancelHref: string;
   isEdit?: boolean;
@@ -78,26 +85,51 @@ export function ItemForm({
               required
             />
           </Field>
+          <Field label="Specs" htmlFor="specs" error={err.specs} className="sm:col-span-2" hint="Optional details such as RAM, CPU, storage, screen size">
+            <SpecsEditor defaultValue={defaults?.specs} />
+          </Field>
           <Field label="Purchase price" htmlFor="purchasePrice" error={err.purchasePrice}>
             <Input id="purchasePrice" name="purchasePrice" inputMode="decimal" defaultValue={defaults?.purchasePrice} placeholder="1299.00" />
           </Field>
           <Field label="Purchase date" htmlFor="purchasedAt" error={err.purchasedAt}>
             <Input id="purchasedAt" name="purchasedAt" type="date" defaultValue={defaults?.purchasedAt} />
           </Field>
+          <Field label="Invoice / PO number" htmlFor="invoiceNumber" error={err.invoiceNumber}>
+            <Input id="invoiceNumber" name="invoiceNumber" defaultValue={defaults?.invoiceNumber} placeholder="INV-2026-0142" />
+          </Field>
+          <Field label="Warranty until" htmlFor="warrantyExpiresAt" error={err.warrantyExpiresAt}>
+            <Input id="warrantyExpiresAt" name="warrantyExpiresAt" type="date" defaultValue={defaults?.warrantyExpiresAt} />
+          </Field>
+          {!isEdit && (
+            <Field label="Location" htmlFor="locationId" error={err.locationId} hint="Where it is stored now">
+              <Select name="locationId" defaultValue={defaults?.locationId}>
+                <SelectTrigger id="locationId" className="w-full">
+                  <SelectValue placeholder={locations.length ? "Choose a location" : "No locations yet"} />
+                </SelectTrigger>
+                <SelectContent>
+                  {locations.map((l) => (
+                    <SelectItem key={l.id} value={l.id}>
+                      {l.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          )}
           {!isEdit && (
             <Field
               label="Condition notes"
-              htmlFor="notes"
-              error={err.notes}
+              htmlFor="condition"
+              error={err.condition}
               className="sm:col-span-2"
               hint='e.g. "new in box", "good 7/10", "screen scratched"'
             >
-              <Textarea id="notes" name="notes" defaultValue={defaults?.notes} rows={3} />
+              <Textarea id="condition" name="condition" defaultValue={defaults?.condition} rows={3} />
             </Field>
           )}
           {isEdit && (
             <p className="text-sm text-muted-foreground sm:col-span-2">
-              Condition, status and assignee are changed from the item page so every change is recorded in its history.
+              Condition, status, assignee and location are changed from the item page so every change is recorded in its history.
             </p>
           )}
           <div className="sm:col-span-2">

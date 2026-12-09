@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { EventType, ItemStatus } from "@prisma/client";
 import {
   ArrowRightLeftIcon,
+  MapPinIcon,
   ShoppingCartIcon,
   StickyNoteIcon,
   UndoIcon,
@@ -9,7 +10,7 @@ import {
   WrenchIcon,
   type LucideIcon,
 } from "lucide-react";
-import { formatDate } from "@/lib/format";
+import { formatCents, formatDate } from "@/lib/format";
 import { EVENT_LABEL, STATUS_LABEL } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 
@@ -19,9 +20,12 @@ export type TimelineEvent = {
   occurredAt: Date;
   personId: string | null;
   personName: string | null;
+  /** Job title of the holding period this event belongs to. */
   jobTitle: string | null;
+  /** Location after the event. */
   location: string | null;
   notes: string | null;
+  costCents: number | null;
   fromStatus: ItemStatus | null;
   toStatus: ItemStatus | null;
   createdBy: string;
@@ -33,6 +37,7 @@ const ICON: Record<EventType, LucideIcon> = {
   PURCHASED: ShoppingCartIcon,
   ASSIGNED: UserCheckIcon,
   UNASSIGNED: UndoIcon,
+  MOVED: MapPinIcon,
   REPAIRED: WrenchIcon,
   STATUS_CHANGED: ArrowRightLeftIcon,
   NOTE: StickyNoteIcon,
@@ -42,6 +47,7 @@ const TONE: Record<EventType, string> = {
   PURCHASED: "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300",
   ASSIGNED: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
   UNASSIGNED: "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300",
+  MOVED: "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300",
   REPAIRED: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
   STATUS_CHANGED: "bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
   NOTE: "bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
@@ -62,7 +68,16 @@ function headline(e: TimelineEvent) {
       return (
         <>
           Returned by {person}
-          {e.toStatus && e.toStatus !== "IN_USE" && <> → {STATUS_LABEL[e.toStatus].toLowerCase()}</>}
+          {e.toStatus && <> → {STATUS_LABEL[e.toStatus].toLowerCase()}</>}
+        </>
+      );
+    case "MOVED":
+      return <>Moved to {e.location ? <span className="font-medium">{e.location}</span> : "another location"}</>;
+    case "REPAIRED":
+      return (
+        <>
+          Repaired
+          {e.costCents != null && <span className="text-muted-foreground"> · {formatCents(e.costCents)}</span>}
         </>
       );
     case "STATUS_CHANGED":
@@ -84,7 +99,11 @@ export function Timeline({ events }: { events: TimelineEvent[] }) {
       <span className="absolute top-2 bottom-2 left-4 w-px bg-border" aria-hidden />
       {events.map((e) => {
         const Icon = ICON[e.type];
-        const position = [e.jobTitle, e.location].filter(Boolean).join(" · ");
+        // Assignment events show the holder's position; MOVED already names the location.
+        const position =
+          e.type === "ASSIGNED" || e.type === "UNASSIGNED"
+            ? [e.jobTitle, e.location].filter(Boolean).join(" · ")
+            : "";
         return (
           <li key={e.id} className="relative flex gap-3">
             <span className={cn("z-10 flex size-8 shrink-0 items-center justify-center rounded-full ring-4 ring-card", TONE[e.type])}>

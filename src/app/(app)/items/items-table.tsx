@@ -32,7 +32,10 @@ export type ItemRow = {
   jobTitle: string | null;
   location: string | null;
   status: ItemStatus;
-  notes: string | null;
+  condition: string | null;
+  /** "RAM 16 GB · CPU i7", for search and export. */
+  specs: string;
+  warrantyExpiresAt: string | null;
   lastEventAt: string | null;
   lastEventType: EventType | null;
 };
@@ -99,7 +102,7 @@ const columns: ColumnDef<ItemRow>[] = [
     cell: ({ row }) => <StatusBadge status={row.original.status} />,
   },
   {
-    accessorKey: "notes",
+    accessorKey: "condition",
     header: "Condition",
     enableSorting: false,
     cell: ({ getValue }) => (
@@ -124,28 +127,23 @@ const columns: ColumnDef<ItemRow>[] = [
 ];
 
 function toCsv(rows: ItemRow[]): string {
-  const header = ["Asset tag", "Serial", "Category", "Brand/model", "Description", "Assignee", "Job title", "Location", "Status", "Condition", "Last event"];
+  const header = ["Asset tag", "Serial", "Category", "Brand/model", "Description", "Assignee", "Job title", "Location", "Status", "Condition", "Specs", "Warranty until", "Last event"];
   const esc = (v: string | null) => `"${(v ?? "").replaceAll('"', '""')}"`;
   const lines = rows.map((r) =>
-    [r.assetTag, r.serialNumber, r.category, r.brandModel, r.description, r.assignee, r.jobTitle, r.location, STATUS_LABEL[r.status], r.notes, r.lastEventAt?.slice(0, 10) ?? null]
+    [r.assetTag, r.serialNumber, r.category, r.brandModel, r.description, r.assignee, r.jobTitle, r.location, STATUS_LABEL[r.status], r.condition, r.specs, r.warrantyExpiresAt?.slice(0, 10) ?? null, r.lastEventAt?.slice(0, 10) ?? null]
       .map(esc)
       .join(","),
   );
   return [header.map(esc).join(","), ...lines].join("\r\n");
 }
 
-export function ItemsTable({ rows, categories }: { rows: ItemRow[]; categories: string[] }) {
+export function ItemsTable({ rows, categories, locations }: { rows: ItemRow[]; categories: string[]; locations: string[] }) {
   const router = useRouter();
   const [query, setQuery] = React.useState("");
   const [category, setCategory] = React.useState(ALL);
   const [status, setStatus] = React.useState(ALL);
   const [location, setLocation] = React.useState(ALL);
   const [sorting, setSorting] = React.useState<SortingState>([]);
-
-  const locations = React.useMemo(
-    () => [...new Set(rows.map((r) => r.location).filter((l): l is string => !!l))].sort(),
-    [rows],
-  );
 
   const filtered = React.useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -154,7 +152,7 @@ export function ItemsTable({ rows, categories }: { rows: ItemRow[]; categories: 
       if (status !== ALL && r.status !== status) return false;
       if (location !== ALL && r.location !== location) return false;
       if (!q) return true;
-      return [r.assetTag, r.serialNumber, r.brandModel, r.description, r.assignee, r.jobTitle, r.location, r.notes]
+      return [r.assetTag, r.serialNumber, r.brandModel, r.description, r.assignee, r.jobTitle, r.location, r.condition, r.specs]
         .some((v) => v?.toLowerCase().includes(q));
     });
   }, [rows, query, category, status, location]);
@@ -183,7 +181,7 @@ export function ItemsTable({ rows, categories }: { rows: ItemRow[]; categories: 
         <div className="relative w-full sm:w-72">
           <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Search tag, serial, person, notes…"
+            placeholder="Search tag, serial, person, specs…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="pl-8"

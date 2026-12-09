@@ -21,6 +21,7 @@ export const EVENT_LABEL: Record<EventType, string> = {
   PURCHASED: "Purchased",
   ASSIGNED: "Assigned",
   UNASSIGNED: "Returned",
+  MOVED: "Moved",
   REPAIRED: "Repaired",
   STATUS_CHANGED: "Status changed",
   NOTE: "Note",

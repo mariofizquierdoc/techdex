@@ -13,13 +13,8 @@ export default async function PeoplePage() {
   const people = await db.person.findMany({
     orderBy: [{ active: "desc" }, { name: "asc" }],
     include: {
-      _count: { select: { items: true } },
-      events: {
-        where: { type: "ASSIGNED" },
-        orderBy: { occurredAt: "desc" },
-        take: 1,
-        select: { jobTitle: true, location: true },
-      },
+      _count: { select: { assignments: { where: { endedAt: null } } } },
+      assignments: { orderBy: { startedAt: "desc" }, take: 1, select: { location: { select: { name: true } } } },
     },
   });
 
@@ -62,16 +57,16 @@ export default async function PeoplePage() {
                 </TableCell>
                 <TableCell>{p.email}</TableCell>
                 <TableCell>
-                  {[p.events[0]?.jobTitle, p.events[0]?.location].filter(Boolean).join(" · ") || "—"}
+                  {[p.jobTitle, p.assignments[0]?.location?.name].filter(Boolean).join(" · ") || "—"}
                 </TableCell>
-                <TableCell className="text-right tabular-nums">{p._count.items}</TableCell>
+                <TableCell className="text-right tabular-nums">{p._count.assignments}</TableCell>
                 <TableCell>
                   {p.active ? <Badge variant="secondary">Active</Badge> : <Badge variant="outline">Inactive</Badge>}
                 </TableCell>
                 {isAdmin && (
                   <TableCell>
                     <div className="flex justify-end gap-1">
-                      <PersonDialog person={{ id: p.id, name: p.name, email: p.email }} />
+                      <PersonDialog person={{ id: p.id, name: p.name, email: p.email, jobTitle: p.jobTitle }} />
                       <ToggleActiveButton person={p} />
                     </div>
                   </TableCell>
