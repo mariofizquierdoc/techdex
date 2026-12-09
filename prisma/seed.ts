@@ -265,10 +265,10 @@ async function main() {
     return svc;
   };
   const pbx = await service(
-    { type: "PBX", name: "PBX Guayaquil", identifier: "Contract 44140927", vendorId: vendors.CNT, branchId: branches.Guayaquil, costCents: 8091, billingMonths: 1 },
+    { type: "PBX", name: "PBX Guayaquil", identifier: "Contract 00000001", vendorId: vendors.CNT, branchId: branches.Guayaquil, costCents: 8091, billingMonths: 1 },
     day("2024-01-15"),
   );
-  for (const [n, number] of [["Reception", "042273291"], ["Accounting", "045262671"]] as const) {
+  for (const [n, number] of [["Reception", "042000001"], ["Accounting", "042000002"]] as const) {
     await service(
       { type: "LANDLINE", name: `PBX line ${n}`, identifier: number, parentId: pbx.id, vendorId: vendors.CNT, branchId: branches.Guayaquil, costCents: 1463, billingMonths: 1 },
       day("2024-01-15"),

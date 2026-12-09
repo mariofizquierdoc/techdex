@@ -93,8 +93,11 @@ function itemFields(input: ItemInput) {
   };
 }
 
-/** Creates an item in storage and records its PURCHASED event. A blank asset tag is generated. */
-export async function createItem(input: ItemInput, userId: string) {
+/** How an item came to be tracked: bought (default) or brought in by the spreadsheet importer. */
+export type ItemOrigin = { type: "PURCHASED" } | { type: "IMPORTED"; occurredAt: Date; notes: string };
+
+/** Creates an item in storage and records its origin event. A blank asset tag is generated. */
+export async function createItem(input: ItemInput, userId: string, origin: ItemOrigin = { type: "PURCHASED" }) {
   return db.$transaction(async (tx) => {
     await assertLocation(tx, input.locationId);
     if (!(await tx.category.findUnique({ where: { id: input.categoryId } }))) throw new DomainError("Category not found");
@@ -112,10 +115,10 @@ export async function createItem(input: ItemInput, userId: string) {
     await tx.itemEvent.create({
       data: {
         itemId: item.id,
-        type: "PURCHASED",
-        occurredAt: input.purchasedAt ?? new Date(),
+        type: origin.type,
+        occurredAt: origin.type === "IMPORTED" ? origin.occurredAt : (input.purchasedAt ?? new Date()),
         locationId: input.locationId ?? null,
-        notes: input.condition ?? null,
+        notes: origin.type === "IMPORTED" ? origin.notes : (input.condition ?? null),
         toStatus: "IN_STORAGE",
         createdById: userId,
       },

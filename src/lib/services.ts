@@ -70,8 +70,17 @@ function editableFields(input: ServiceEditInput) {
   };
 }
 
-/** Creates a service and its CREATED event, which records the starting holder and price. */
-export async function createService(input: ServiceInput, userId: string, eventType: "CREATED" | "IMPORTED" = "CREATED") {
+/**
+ * Creates a service and its CREATED (or IMPORTED) event, which records the starting holder, price
+ * and status. Only the importer starts a service in a status other than Active.
+ */
+export async function createService(
+  input: ServiceInput,
+  userId: string,
+  eventType: "CREATED" | "IMPORTED" = "CREATED",
+  status: ServiceStatus = "ACTIVE",
+  eventNotes: string | null = null,
+) {
   return db.$transaction(async (tx) => {
     await assertHolder(tx, input.personId, input.departmentId);
     await assertParent(tx, null, input.parentId);
@@ -83,6 +92,7 @@ export async function createService(input: ServiceInput, userId: string, eventTy
         renewsAt: input.renewsAt ?? null,
         personId: input.personId ?? null,
         departmentId: input.departmentId ?? null,
+        status,
       },
     });
     await tx.serviceEvent.create({
@@ -96,6 +106,7 @@ export async function createService(input: ServiceInput, userId: string, eventTy
         billingMonths: service.billingMonths,
         renewsAt: service.renewsAt,
         toStatus: service.status,
+        notes: eventNotes,
         createdById: userId,
       },
     });
