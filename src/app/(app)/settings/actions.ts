@@ -23,7 +23,7 @@ export async function saveCategoryAction(
     const data = categorySchema.parse(formToObject(formData));
     if (categoryId) await db.category.update({ where: { id: categoryId }, data });
     else await db.category.create({ data });
-  }, categoryId ? "Category updated" : "Category added");
+  }, categoryId ? "Categoría actualizada" : "Categoría agregada");
   if (state.ok) revalidatePath("/", "layout");
   return state;
 }
@@ -32,7 +32,7 @@ export async function deleteCategoryAction(categoryId: string): Promise<ActionSt
   const state = await runAction(async () => {
     await requireAdmin();
     await deleteCategory(categoryId);
-  }, "Category deleted");
+  }, "Categoría eliminada");
   if (state.ok) revalidatePath("/", "layout");
   return state;
 }
@@ -49,7 +49,7 @@ export async function saveLocationAction(
     const data = locationSchema.parse(formToObject(formData));
     if (locationId) await db.location.update({ where: { id: locationId }, data });
     else await db.location.create({ data });
-  }, locationId ? "Location updated" : "Location added");
+  }, locationId ? "Ubicación actualizada" : "Ubicación agregada");
   if (state.ok) revalidatePath("/", "layout");
   return state;
 }
@@ -58,7 +58,7 @@ export async function deleteLocationAction(locationId: string): Promise<ActionSt
   const state = await runAction(async () => {
     await requireAdmin();
     await deleteLocation(locationId);
-  }, "Location deleted");
+  }, "Ubicación eliminada");
   if (state.ok) revalidatePath("/", "layout");
   return state;
 }
@@ -71,7 +71,7 @@ export async function saveBranchAction(branchId: string | null, _prev: ActionSta
     const data = namedSchema.parse(formToObject(formData));
     if (branchId) await db.branch.update({ where: { id: branchId }, data });
     else await db.branch.create({ data });
-  }, branchId ? "Branch renamed" : "Branch added");
+  }, branchId ? "Sucursal renombrada" : "Sucursal agregada");
   if (state.ok) revalidatePath("/", "layout");
   return state;
 }
@@ -80,7 +80,7 @@ export async function deleteBranchAction(branchId: string): Promise<ActionState>
   const state = await runAction(async () => {
     await requireAdmin();
     await deleteBranch(branchId);
-  }, "Branch deleted");
+  }, "Sucursal eliminada");
   if (state.ok) revalidatePath("/", "layout");
   return state;
 }
@@ -91,7 +91,7 @@ export async function saveDepartmentAction(departmentId: string | null, _prev: A
     const data = namedSchema.parse(formToObject(formData));
     if (departmentId) await db.department.update({ where: { id: departmentId }, data });
     else await db.department.create({ data });
-  }, departmentId ? "Department renamed" : "Department added");
+  }, departmentId ? "Departamento renombrado" : "Departamento agregado");
   if (state.ok) revalidatePath("/", "layout");
   return state;
 }
@@ -100,7 +100,7 @@ export async function deleteDepartmentAction(departmentId: string): Promise<Acti
   const state = await runAction(async () => {
     await requireAdmin();
     await deleteDepartment(departmentId);
-  }, "Department deleted");
+  }, "Departamento eliminado");
   if (state.ok) revalidatePath("/", "layout");
   return state;
 }
@@ -113,7 +113,7 @@ export async function saveVendorAction(vendorId: string | null, _prev: ActionSta
     const data = namedSchema.parse(formToObject(formData));
     if (vendorId) await db.vendor.update({ where: { id: vendorId }, data });
     else await db.vendor.create({ data });
-  }, vendorId ? "Vendor renamed" : "Vendor added");
+  }, vendorId ? "Proveedor renombrado" : "Proveedor agregado");
   if (state.ok) revalidatePath("/", "layout");
   return state;
 }
@@ -122,7 +122,7 @@ export async function deleteVendorAction(vendorId: string): Promise<ActionState>
   const state = await runAction(async () => {
     await requireAdmin();
     await deleteVendor(vendorId);
-  }, "Vendor deleted");
+  }, "Proveedor eliminado");
   if (state.ok) revalidatePath("/", "layout");
   return state;
 }
@@ -132,7 +132,7 @@ export async function deleteVendorAction(vendorId: string): Promise<ActionState>
 async function assertNotLastAdmin(userId: string) {
   const target = await db.user.findUnique({ where: { id: userId } });
   if (target?.role === "ADMIN" && (await db.user.count({ where: { role: "ADMIN" } })) <= 1) {
-    throw new DomainError("There must be at least one admin");
+    throw new DomainError("Debe haber al menos un administrador");
   }
 }
 
@@ -141,7 +141,7 @@ export async function createUserAction(_prev: ActionState, formData: FormData): 
     await requireAdmin();
     const { password, ...data } = userSchema.parse(formToObject(formData));
     await db.user.create({ data: { ...data, passwordHash: await bcrypt.hash(password, 10) } });
-  }, "User created");
+  }, "Usuario creado");
   if (state.ok) revalidatePath("/settings/users");
   return state;
 }
@@ -152,7 +152,7 @@ export async function setUserRoleAction(userId: string, role: string): Promise<A
     const parsed = z.enum(ROLES).parse(role);
     if (parsed !== "ADMIN") await assertNotLastAdmin(userId);
     await db.user.update({ where: { id: userId }, data: { role: parsed } });
-  }, "Role updated");
+  }, "Rol actualizado");
   if (state.ok) revalidatePath("/settings/users");
   return state;
 }
@@ -162,20 +162,20 @@ export async function resetPasswordAction(userId: string, _prev: ActionState, fo
     await requireAdmin();
     const { password } = passwordSchema.parse(formToObject(formData));
     await db.user.update({ where: { id: userId }, data: { passwordHash: await bcrypt.hash(password, 10) } });
-  }, "Password reset");
+  }, "Contraseña restablecida");
 }
 
 export async function deleteUserAction(userId: string): Promise<ActionState> {
   const state = await runAction(async () => {
     const me = await requireAdmin();
-    if (me.id === userId) throw new AuthzError("You can't delete your own account");
+    if (me.id === userId) throw new AuthzError("No puede eliminar su propia cuenta");
     await assertNotLastAdmin(userId);
     const authored = await db.itemEvent.count({ where: { createdById: userId } });
     if (authored > 0) {
-      throw new DomainError("This user recorded history events and can't be deleted. Change their role to Viewer instead.");
+      throw new DomainError("Este usuario registró eventos en el historial y no se puede eliminar. Cámbiele el rol a Lector en su lugar.");
     }
     await db.user.delete({ where: { id: userId } });
-  }, "User deleted");
+  }, "Usuario eliminado");
   if (state.ok) revalidatePath("/settings/users");
   return state;
 }

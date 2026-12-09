@@ -10,43 +10,43 @@ import { Field } from "@/components/form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ROLE_LABEL } from "@/lib/labels";
 import { createUserAction, deleteUserAction, resetPasswordAction, setUserRoleAction } from "../actions";
 
-const ROLE_LABEL: Record<Role, string> = { ADMIN: "Admin", VIEWER: "Viewer" };
 
 export function CreateUserDialog() {
   return (
     <ActionDialog
-      title="Add user"
-      description="Share the password with them securely; they can't change it themselves yet."
+      title="Agregar usuario"
+      description="Comparta la contraseña de forma segura; por ahora no pueden cambiarla por su cuenta."
       trigger={
         <Button>
-          <PlusIcon /> Add user
+          <PlusIcon /> Agregar usuario
         </Button>
       }
       action={createUserAction}
-      submitLabel="Create user"
+      submitLabel="Crear usuario"
     >
       {(s) => (
         <>
-          <Field label="Name *" htmlFor="name" error={s.fieldErrors?.name}>
+          <Field label="Nombre *" htmlFor="name" error={s.fieldErrors?.name}>
             <Input id="name" name="name" required autoFocus />
           </Field>
-          <Field label="Email *" htmlFor="email" error={s.fieldErrors?.email}>
+          <Field label="Correo *" htmlFor="email" error={s.fieldErrors?.email}>
             <Input id="email" name="email" type="email" required />
           </Field>
-          <Field label="Role *" htmlFor="role" error={s.fieldErrors?.role}>
+          <Field label="Rol *" htmlFor="role" error={s.fieldErrors?.role}>
             <Select name="role" defaultValue="VIEWER">
               <SelectTrigger id="role" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="VIEWER">Viewer (read-only)</SelectItem>
-                <SelectItem value="ADMIN">Admin (can edit)</SelectItem>
+                <SelectItem value="VIEWER">Lector (solo lectura)</SelectItem>
+                <SelectItem value="ADMIN">Administrador (puede editar)</SelectItem>
               </SelectContent>
             </Select>
           </Field>
-          <Field label="Password *" htmlFor="password" error={s.fieldErrors?.password} hint="At least 8 characters">
+          <Field label="Contraseña *" htmlFor="password" error={s.fieldErrors?.password} hint="Al menos 8 caracteres">
             <Input id="password" name="password" type="password" autoComplete="new-password" required minLength={8} />
           </Field>
         </>
@@ -65,11 +65,11 @@ export function RoleSelect({ userId, role, disabled }: { userId: string; role: R
         startTransition(async () => {
           const res = await setUserRoleAction(userId, value);
           if (res.error) toast.error(res.error);
-          else toast.success(res.message ?? "Role updated");
+          else toast.success(res.message ?? "Rol actualizado");
         })
       }
     >
-      <SelectTrigger size="sm" className="w-28" aria-label="Role">
+      <SelectTrigger size="sm" className="w-28" aria-label="Rol">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -86,17 +86,17 @@ export function RoleSelect({ userId, role, disabled }: { userId: string; role: R
 export function ResetPasswordDialog({ user }: { user: { id: string; name: string } }) {
   return (
     <ActionDialog
-      title={`Reset password for ${user.name}`}
+      title={`Restablecer contraseña de ${user.name}`}
       trigger={
-        <Button variant="ghost" size="icon-sm" aria-label={`Reset password for ${user.name}`} title="Reset password">
+        <Button variant="ghost" size="icon-sm" aria-label={`Restablecer contraseña de ${user.name}`} title="Restablecer contraseña">
           <KeyRoundIcon />
         </Button>
       }
       action={resetPasswordAction.bind(null, user.id)}
-      submitLabel="Reset password"
+      submitLabel="Restablecer contraseña"
     >
       {(s) => (
-        <Field label="New password *" htmlFor="password" error={s.fieldErrors?.password} hint="At least 8 characters">
+        <Field label="Nueva contraseña *" htmlFor="password" error={s.fieldErrors?.password} hint="Al menos 8 caracteres">
           <Input id="password" name="password" type="password" autoComplete="new-password" required minLength={8} autoFocus />
         </Field>
       )}
@@ -107,12 +107,12 @@ export function ResetPasswordDialog({ user }: { user: { id: string; name: string
 export function DeleteUserButton({ user }: { user: { id: string; name: string } }) {
   return (
     <ConfirmAction
-      title={`Delete ${user.name}?`}
-      description="They will no longer be able to sign in."
-      confirmLabel="Delete"
+      title={`¿Eliminar a ${user.name}?`}
+      description="Ya no podrá iniciar sesión."
+      confirmLabel="Eliminar"
       action={() => deleteUserAction(user.id)}
       trigger={
-        <Button variant="ghost" size="icon-sm" aria-label={`Delete ${user.name}`} title="Delete user">
+        <Button variant="ghost" size="icon-sm" aria-label={`Eliminar a ${user.name}`} title="Eliminar usuario">
           <Trash2Icon />
         </Button>
       }

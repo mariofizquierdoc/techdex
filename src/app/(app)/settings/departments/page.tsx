@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { deleteDepartmentAction, saveDepartmentAction } from "../actions";
 
-export const metadata = { title: "Departments" };
+export const metadata = { title: "Departamentos" };
 
 export default async function DepartmentsPage() {
   const user = await requireUser();
@@ -17,8 +17,8 @@ export default async function DepartmentsPage() {
   return (
     <div className="mx-auto grid max-w-2xl gap-4">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Departments</h1>
-        <p className="text-sm text-muted-foreground">People belong to a department, and shared devices can be assigned to one.</p>
+        <h1 className="text-2xl font-semibold tracking-tight">Departamentos</h1>
+        <p className="text-sm text-muted-foreground">Las personas pertenecen a un departamento, y los equipos compartidos se pueden asignar a uno.</p>
       </div>
       <NamedList
         noun="departamento"

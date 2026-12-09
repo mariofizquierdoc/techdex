@@ -6,7 +6,7 @@ import { specsEntries } from "@/lib/specs";
 import { updateServiceAction } from "../../actions";
 import { ServiceForm } from "../../service-form";
 
-export const metadata = { title: "Edit service" };
+export const metadata = { title: "Editar servicio" };
 
 export default async function EditServicePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -17,7 +17,7 @@ export default async function EditServicePage({ params }: { params: Promise<{ id
 
   return (
     <div className="mx-auto grid max-w-3xl gap-4">
-      <h1 className="text-2xl font-semibold tracking-tight">Edit {service.name}</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Editar {service.name}</h1>
       <ServiceForm
         isEdit
         action={updateServiceAction.bind(null, service.id)}

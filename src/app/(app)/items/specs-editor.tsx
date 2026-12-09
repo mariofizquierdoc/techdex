@@ -41,13 +41,13 @@ export function SpecsEditor({
       <input type="hidden" name={name} value={json} />
       {rows.map((r, i) => (
         <div key={r.key} className="flex gap-2">
-          <Input id={i === 0 ? name : undefined} aria-label="Name" placeholder={namePlaceholder} value={r.name} onChange={(e) => update(r.key, { name: e.target.value })} className="w-40" />
-          <Input aria-label="Value" placeholder={valuePlaceholder} value={r.value} onChange={(e) => update(r.key, { value: e.target.value })} />
+          <Input id={i === 0 ? name : undefined} aria-label="Nombre" placeholder={namePlaceholder} value={r.name} onChange={(e) => update(r.key, { name: e.target.value })} className="w-40" />
+          <Input aria-label="Valor" placeholder={valuePlaceholder} value={r.value} onChange={(e) => update(r.key, { value: e.target.value })} />
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            aria-label="Remove row"
+            aria-label="Quitar fila"
             onClick={() => setRows((rs) => (rs.length > 1 ? rs.filter((x) => x.key !== r.key) : [row()]))}
           >
             <XIcon />
@@ -56,7 +56,7 @@ export function SpecsEditor({
       ))}
       <div>
         <Button type="button" variant="outline" size="sm" disabled={rows.length >= MAX_SPECS} onClick={() => setRows((rs) => [...rs, row()])}>
-          <PlusIcon /> Add row
+          <PlusIcon /> Agregar fila
         </Button>
       </div>
     </div>

@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { CategoryDialog, DeleteCategoryButton } from "./category-controls";
 
-export const metadata = { title: "Categories" };
+export const metadata = { title: "Categorías" };
 
 export default async function CategoriesPage() {
   const user = await requireUser();
@@ -17,16 +17,16 @@ export default async function CategoriesPage() {
   return (
     <div className="mx-auto grid max-w-2xl gap-4">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">Categories</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Categorías</h1>
         <CategoryDialog />
       </div>
       <div className="rounded-xl border bg-background">
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Prefix</TableHead>
-              <TableHead className="text-right">Items</TableHead>
+              <TableHead>Nombre</TableHead>
+              <TableHead>Prefijo</TableHead>
+              <TableHead className="text-right">Equipos</TableHead>
               <TableHead className="w-0" />
             </TableRow>
           </TableHeader>

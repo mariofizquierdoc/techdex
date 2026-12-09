@@ -48,7 +48,7 @@ export async function deleteServiceAction(id: string): Promise<ActionState> {
   const state = await runAction(async () => {
     await requireAdmin();
     await services.deleteService(id);
-  }, "Service deleted");
+  }, "Servicio eliminado");
   if (!state.ok) return state;
   revalidateService(id);
   redirect("/services");
@@ -67,17 +67,17 @@ function eventAction<T>(parse: (o: Record<string, string>) => T, run: (id: strin
 }
 
 export async function changeHolderAction(id: string, prev: ActionState, formData: FormData) {
-  return eventAction((o) => serviceHolderSchema.parse(o), services.changeServiceHolder, "Holder updated")(id, prev, formData);
+  return eventAction((o) => serviceHolderSchema.parse(o), services.changeServiceHolder, "Responsable actualizado")(id, prev, formData);
 }
 export async function changeCostAction(id: string, prev: ActionState, formData: FormData) {
-  return eventAction((o) => serviceCostSchema.parse(o), services.changeServiceCost, "Price updated")(id, prev, formData);
+  return eventAction((o) => serviceCostSchema.parse(o), services.changeServiceCost, "Precio actualizado")(id, prev, formData);
 }
 export async function renewServiceAction(id: string, prev: ActionState, formData: FormData) {
-  return eventAction((o) => serviceRenewSchema.parse(o), services.renewService, "Renewal recorded")(id, prev, formData);
+  return eventAction((o) => serviceRenewSchema.parse(o), services.renewService, "Renovación registrada")(id, prev, formData);
 }
 export async function changeServiceStatusAction(id: string, prev: ActionState, formData: FormData) {
-  return eventAction((o) => serviceStatusSchema.parse(o), services.changeServiceStatus, "Status updated")(id, prev, formData);
+  return eventAction((o) => serviceStatusSchema.parse(o), services.changeServiceStatus, "Estado actualizado")(id, prev, formData);
 }
 export async function addServiceNoteAction(id: string, prev: ActionState, formData: FormData) {
-  return eventAction((o) => serviceNoteSchema.parse(o), services.addServiceNote, "Note added")(id, prev, formData);
+  return eventAction((o) => serviceNoteSchema.parse(o), services.addServiceNote, "Nota agregada")(id, prev, formData);
 }

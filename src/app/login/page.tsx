@@ -13,19 +13,19 @@ export default function LoginPage() {
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle className="text-xl">techdex</CardTitle>
-          <CardDescription>Sign in to manage the tech inventory.</CardDescription>
+          <CardDescription>Inicie sesión para gestionar el inventario tecnológico.</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={onSubmit} className="grid gap-4">
-            <Field label="Email" htmlFor="email">
+            <Field label="Correo" htmlFor="email">
               <Input id="email" name="email" type="email" autoComplete="email" required autoFocus />
             </Field>
-            <Field label="Password" htmlFor="password">
+            <Field label="Contraseña" htmlFor="password">
               <Input id="password" name="password" type="password" autoComplete="current-password" required />
             </Field>
             <FormError message={error} />
             <SubmitButton pending={pending} className="w-full">
-              Sign in
+              Iniciar sesión
             </SubmitButton>
           </form>
         </CardContent>

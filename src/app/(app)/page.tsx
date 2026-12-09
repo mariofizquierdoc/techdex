@@ -45,15 +45,15 @@ export default async function DashboardPage() {
 
   return (
     <div className="grid gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Inicio</h1>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Stat label="Total items" value={total} href="/items" />
-        <Stat label="Active people" value={people} href="/people" />
-        <Stat label="Value in service" value={formatCents(totalValue._sum.purchasePriceCents ?? 0)} hint="Purchase price of non-retired items" />
-        <Stat label="Warranties expiring" value={warrantySoon} hint="Non-retired items, next 90 days" />
-        <Stat label="Services per month" value={formatCents(monthlySpend)} hint="Active lines, contracts and licences" href="/services" />
-        <Stat label="Renewals due" value={renewalsSoon} hint="Overdue or within 30 days" href="/services" />
+        <Stat label="Total de equipos" value={total} href="/items" />
+        <Stat label="Personas activas" value={people} href="/people" />
+        <Stat label="Valor en servicio" value={formatCents(totalValue._sum.purchasePriceCents ?? 0)} hint="Precio de compra de los equipos no dados de baja" />
+        <Stat label="Garantías por vencer" value={warrantySoon} hint="Equipos no dados de baja, próximos 90 días" />
+        <Stat label="Servicios por mes" value={formatCents(monthlySpend)} hint="Líneas, contratos y licencias activos" href="/services" />
+        <Stat label="Renovaciones pendientes" value={renewalsSoon} hint="Vencidas o en los próximos 30 días" href="/services" />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -70,10 +70,10 @@ export default async function DashboardPage() {
       <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr]">
         <Card>
           <CardHeader>
-            <CardTitle>Items by category</CardTitle>
+            <CardTitle>Equipos por categoría</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-3">
-            {categoryRows.length === 0 && <p className="text-sm text-muted-foreground">No items yet.</p>}
+            {categoryRows.length === 0 && <p className="text-sm text-muted-foreground">Aún no hay equipos.</p>}
             {categoryRows.map((c) => (
               <div key={c.name} className="grid gap-1 text-sm">
                 <div className="flex justify-between">
@@ -90,7 +90,7 @@ export default async function DashboardPage() {
 
         <Card className="lg:row-span-2">
           <CardHeader>
-            <CardTitle>Recent activity</CardTitle>
+            <CardTitle>Actividad reciente</CardTitle>
           </CardHeader>
           <CardContent>
             <Timeline
@@ -101,10 +101,10 @@ export default async function DashboardPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Monthly service spend</CardTitle>
+            <CardTitle>Gasto mensual en servicios</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-2 text-sm">
-            {spendRows.length === 0 && <p className="text-muted-foreground">No priced services yet.</p>}
+            {spendRows.length === 0 && <p className="text-muted-foreground">Aún no hay servicios con precio.</p>}
             {spendRows.map(([type, cents]) => (
               <div key={type} className="flex justify-between">
                 <span>{type}</span>

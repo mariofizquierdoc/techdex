@@ -51,7 +51,7 @@ export async function deleteItemAction(itemId: string): Promise<ActionState> {
   const state = await runAction(async () => {
     await requireAdmin();
     await inventory.deleteItem(itemId);
-  }, "Item deleted");
+  }, "Equipo eliminado");
   if (!state.ok) return state;
   revalidateItem(itemId);
   redirect("/items");
@@ -61,7 +61,7 @@ export async function assignItemAction(itemId: string, _prev: ActionState, formD
   const state = await runAction(async () => {
     const user = await requireAdmin();
     await inventory.assignItem(itemId, assignSchema.parse(formToObject(formData)), user.id);
-  }, "Item assigned");
+  }, "Equipo asignado");
   if (state.ok) revalidateItem(itemId);
   return state;
 }
@@ -70,7 +70,7 @@ export async function unassignItemAction(itemId: string, _prev: ActionState, for
   const state = await runAction(async () => {
     const user = await requireAdmin();
     await inventory.unassignItem(itemId, unassignSchema.parse(formToObject(formData)), user.id);
-  }, "Item returned");
+  }, "Equipo devuelto");
   if (state.ok) revalidateItem(itemId);
   return state;
 }
@@ -79,7 +79,7 @@ export async function recordRepairAction(itemId: string, _prev: ActionState, for
   const state = await runAction(async () => {
     const user = await requireAdmin();
     await inventory.recordRepair(itemId, repairSchema.parse(formToObject(formData)), user.id);
-  }, "Repair recorded");
+  }, "Reparación registrada");
   if (state.ok) revalidateItem(itemId);
   return state;
 }
@@ -88,7 +88,7 @@ export async function changeStatusAction(itemId: string, _prev: ActionState, for
   const state = await runAction(async () => {
     const user = await requireAdmin();
     await inventory.changeStatus(itemId, statusSchema.parse(formToObject(formData)), user.id);
-  }, "Status updated");
+  }, "Estado actualizado");
   if (state.ok) revalidateItem(itemId);
   return state;
 }
@@ -97,7 +97,7 @@ export async function moveItemAction(itemId: string, _prev: ActionState, formDat
   const state = await runAction(async () => {
     const user = await requireAdmin();
     await inventory.moveItem(itemId, moveSchema.parse(formToObject(formData)), user.id);
-  }, "Item moved");
+  }, "Equipo movido");
   if (state.ok) revalidateItem(itemId);
   return state;
 }
@@ -109,7 +109,7 @@ export async function attachItemAction(itemId: string, _prev: ActionState, formD
     const input = attachSchema.parse(formToObject(formData));
     parentId = input.parentId;
     await inventory.attachItem(itemId, input, user.id);
-  }, "Item attached");
+  }, "Equipo vinculado");
   if (state.ok) {
     revalidateItem(itemId);
     revalidatePath(`/items/${parentId}`);
@@ -121,7 +121,7 @@ export async function detachItemAction(itemId: string, _prev: ActionState, formD
   const state = await runAction(async () => {
     const user = await requireAdmin();
     await inventory.detachItem(itemId, detachSchema.parse(formToObject(formData)), user.id);
-  }, "Item detached");
+  }, "Equipo desvinculado");
   if (state.ok) revalidatePath("/items", "layout");
   return state;
 }
@@ -130,7 +130,7 @@ export async function addNoteAction(itemId: string, _prev: ActionState, formData
   const state = await runAction(async () => {
     const user = await requireAdmin();
     await inventory.addNote(itemId, noteSchema.parse(formToObject(formData)), user.id);
-  }, "Note added");
+  }, "Nota agregada");
   if (state.ok) revalidateItem(itemId);
   return state;
 }

@@ -35,6 +35,7 @@ const optional = (max = 200) =>
 
 const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Ingrese una fecha válida");
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const requiredDate = (_label: string) =>
   z
     .string({ required_error: REQUIRED })

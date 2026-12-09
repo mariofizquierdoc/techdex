@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { monthlyCents, renewalState } from "@/lib/services";
 import { ServicesTable, type ServiceRow } from "./services-table";
 
-export const metadata = { title: "Services" };
+export const metadata = { title: "Servicios" };
 
 export default async function ServicesPage() {
   const user = await requireUser();
@@ -38,13 +38,13 @@ export default async function ServicesPage() {
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Services</h1>
-          <p className="text-sm text-muted-foreground">Phone lines, contracts, internet links, licences, domains and certificates.</p>
+          <h1 className="text-2xl font-semibold tracking-tight">Servicios</h1>
+          <p className="text-sm text-muted-foreground">Líneas telefónicas, contratos, enlaces de internet, licencias, dominios y certificados.</p>
         </div>
         {user.role === "ADMIN" && (
           <Button asChild>
             <Link href="/services/new">
-              <PlusIcon /> New service
+              <PlusIcon /> Nuevo servicio
             </Link>
           </Button>
         )}

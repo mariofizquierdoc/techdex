@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { deleteVendorAction, saveVendorAction } from "../actions";
 
-export const metadata = { title: "Vendors" };
+export const metadata = { title: "Proveedores" };
 
 export default async function VendorsPage() {
   const user = await requireUser();
@@ -14,8 +14,8 @@ export default async function VendorsPage() {
   return (
     <div className="mx-auto grid max-w-2xl gap-4">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Vendors</h1>
-        <p className="text-sm text-muted-foreground">Carriers and providers: Claro, Movistar, CNT, hosting, certificate issuers…</p>
+        <h1 className="text-2xl font-semibold tracking-tight">Proveedores</h1>
+        <p className="text-sm text-muted-foreground">Operadoras y proveedores: Claro, Movistar, CNT, hosting, emisores de certificados…</p>
       </div>
       <NamedList
         noun="proveedor"

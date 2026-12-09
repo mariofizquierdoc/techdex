@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { DeleteLocationButton, LocationDialog } from "./location-controls";
 
-export const metadata = { title: "Locations" };
+export const metadata = { title: "Ubicaciones" };
 
 export default async function LocationsPage() {
   const user = await requireUser();
@@ -22,8 +22,8 @@ export default async function LocationsPage() {
     <div className="mx-auto grid max-w-2xl gap-4">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Locations</h1>
-          <p className="text-sm text-muted-foreground">Offices, floors and storerooms where items can be.</p>
+          <h1 className="text-2xl font-semibold tracking-tight">Ubicaciones</h1>
+          <p className="text-sm text-muted-foreground">Oficinas, pisos y bodegas donde pueden estar los equipos.</p>
         </div>
         <LocationDialog branches={branchOptions} />
       </div>
@@ -31,9 +31,9 @@ export default async function LocationsPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Branch</TableHead>
-              <TableHead>Name</TableHead>
-              <TableHead className="text-right">Items here</TableHead>
+              <TableHead>Sucursal</TableHead>
+              <TableHead>Nombre</TableHead>
+              <TableHead className="text-right">Equipos aquí</TableHead>
               <TableHead className="w-0" />
             </TableRow>
           </TableHeader>
@@ -41,7 +41,7 @@ export default async function LocationsPage() {
             {locations.length === 0 && (
               <TableRow>
                 <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
-                  No locations yet.
+                  Aún no hay ubicaciones.
                 </TableCell>
               </TableRow>
             )}

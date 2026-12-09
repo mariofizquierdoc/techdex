@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { deleteBranchAction, saveBranchAction } from "../actions";
 
-export const metadata = { title: "Branches" };
+export const metadata = { title: "Sucursales" };
 
 export default async function BranchesPage() {
   const user = await requireUser();
@@ -17,8 +17,8 @@ export default async function BranchesPage() {
   return (
     <div className="mx-auto grid max-w-2xl gap-4">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Branches</h1>
-        <p className="text-sm text-muted-foreground">Company sites. Each location belongs to a branch.</p>
+        <h1 className="text-2xl font-semibold tracking-tight">Sucursales</h1>
+        <p className="text-sm text-muted-foreground">Sedes de la empresa. Cada ubicación pertenece a una sucursal.</p>
       </div>
       <NamedList
         noun="sucursal"

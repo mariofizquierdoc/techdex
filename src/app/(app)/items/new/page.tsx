@@ -6,7 +6,7 @@ import { locationLabel, locationWithBranch } from "@/lib/labels";
 import { createItemAction } from "../actions";
 import { ItemForm } from "../item-form";
 
-export const metadata = { title: "New item" };
+export const metadata = { title: "Nuevo equipo" };
 
 export default async function NewItemPage() {
   const user = await requireUser();
@@ -23,7 +23,7 @@ export default async function NewItemPage() {
 
   return (
     <div className="mx-auto grid max-w-3xl gap-4">
-      <h1 className="text-2xl font-semibold tracking-tight">New item</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Nuevo equipo</h1>
       <ItemForm
         action={createItemAction}
         categories={categories}
