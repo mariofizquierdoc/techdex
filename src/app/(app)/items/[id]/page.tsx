@@ -32,6 +32,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
       location: locationWithBranch,
       assignments: { where: { endedAt: null }, include: { person: true, department: true, location: locationWithBranch } },
       attachedTo: { select: { id: true, assetTag: true, description: true } },
+      contract: { select: { id: true, name: true } },
       attached: { orderBy: { assetTag: "asc" }, include: { category: true } },
       events: { orderBy: timelineOrder, include: timelineInclude },
     },
@@ -71,6 +72,16 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
     ["Serial number", item.serialNumber ?? "—"],
     ["Location", locationLabel(item.location) ?? "—"],
     ["Ownership", OWNERSHIP_LABEL[item.ownership]],
+    ...(item.contract
+      ? ([
+          [
+            "Contract",
+            <Link key="c" href={`/services/${item.contract.id}`} className="hover:underline">
+              {item.contract.name}
+            </Link>,
+          ],
+        ] as [string, React.ReactNode][])
+      : []),
     ["Purchase date", formatDate(item.purchasedAt)],
     ["Purchase price", formatCents(item.purchasePriceCents)],
     ["Invoice / PO", item.invoiceNumber ?? "—"],

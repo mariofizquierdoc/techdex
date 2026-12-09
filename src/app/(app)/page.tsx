@@ -3,7 +3,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireUser } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { formatCents } from "@/lib/format";
-import { ITEM_STATUSES, STATUS_CLASS, STATUS_LABEL } from "@/lib/labels";
+import { ITEM_STATUSES, SERVICE_TYPE_LABEL, STATUS_CLASS, STATUS_LABEL } from "@/lib/labels";
+import { monthlyCents } from "@/lib/services";
 import { timelineInclude, timelineOrder, toTimelineEvent } from "@/lib/timeline";
 import { cn } from "@/lib/utils";
 import { Timeline } from "./items/[id]/timeline";
@@ -13,7 +14,8 @@ export default async function DashboardPage() {
 
   const now = new Date();
   const in90Days = new Date(now.getTime() + 90 * 86_400_000);
-  const [byStatus, byCategory, categories, totalValue, people, warrantySoon, recent] = await Promise.all([
+  const in30Days = new Date(now.getTime() + 30 * 86_400_000);
+  const [byStatus, byCategory, categories, totalValue, people, warrantySoon, recent, activeServices, renewalsSoon] = await Promise.all([
     db.item.groupBy({ by: ["status"], _count: true }),
     db.item.groupBy({ by: ["categoryId"], _count: true }),
     db.category.findMany(),
@@ -21,6 +23,8 @@ export default async function DashboardPage() {
     db.person.count({ where: { active: true } }),
     db.item.count({ where: { status: { not: "RETIRED" }, warrantyExpiresAt: { gte: now, lte: in90Days } } }),
     db.itemEvent.findMany({ orderBy: timelineOrder, take: 8, include: timelineInclude }),
+    db.service.findMany({ where: { status: { not: "CANCELLED" } }, select: { type: true, costCents: true, billingMonths: true } }),
+    db.service.count({ where: { status: { not: "CANCELLED" }, renewsAt: { lte: in30Days } } }),
   ]);
 
   const statusCount = Object.fromEntries(byStatus.map((s) => [s.status, s._count]));
@@ -31,15 +35,25 @@ export default async function DashboardPage() {
     .sort((a, b) => b.count - a.count);
   const maxCategory = Math.max(1, ...categoryRows.map((c) => c.count));
 
+  const spendByType = new Map<string, number>();
+  for (const s of activeServices) {
+    const m = monthlyCents(s);
+    if (m) spendByType.set(SERVICE_TYPE_LABEL[s.type], (spendByType.get(SERVICE_TYPE_LABEL[s.type]) ?? 0) + m);
+  }
+  const spendRows = [...spendByType].sort((a, b) => b[1] - a[1]);
+  const monthlySpend = spendRows.reduce((n, [, v]) => n + v, 0);
+
   return (
     <div className="grid gap-6">
       <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Stat label="Total items" value={total} href="/items" />
         <Stat label="Active people" value={people} href="/people" />
         <Stat label="Value in service" value={formatCents(totalValue._sum.purchasePriceCents ?? 0)} hint="Purchase price of non-retired items" />
         <Stat label="Warranties expiring" value={warrantySoon} hint="Non-retired items, next 90 days" />
+        <Stat label="Services per month" value={formatCents(monthlySpend)} hint="Active lines, contracts and licences" href="/services" />
+        <Stat label="Renewals due" value={renewalsSoon} hint="Overdue or within 30 days" href="/services" />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -74,7 +88,7 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="lg:row-span-2">
           <CardHeader>
             <CardTitle>Recent activity</CardTitle>
           </CardHeader>
@@ -82,6 +96,21 @@ export default async function DashboardPage() {
             <Timeline
               events={recent.map((e) => toTimelineEvent(e, { withItem: true }))}
             />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Monthly service spend</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-2 text-sm">
+            {spendRows.length === 0 && <p className="text-muted-foreground">No priced services yet.</p>}
+            {spendRows.map(([type, cents]) => (
+              <div key={type} className="flex justify-between">
+                <span>{type}</span>
+                <span className="tabular-nums">{formatCents(cents)}</span>
+              </div>
+            ))}
           </CardContent>
         </Card>
       </div>

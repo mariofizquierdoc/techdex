@@ -13,11 +13,14 @@ export function specsText(specs: Prisma.JsonValue | null | undefined): string {
     .join(" · ");
 }
 
-/** Warranty state relative to today; "soon" means within `soonDays`. */
-export function warrantyState(expiresAt: Date | null | undefined, soonDays = 90, now = new Date()) {
-  if (!expiresAt) return null;
-  const days = Math.ceil((expiresAt.getTime() - now.getTime()) / 86_400_000);
+/** Whether a date (warranty end, renewal) has passed or is within `soonDays` of today. */
+export function dueState(date: Date | null | undefined, soonDays: number, now = new Date()) {
+  if (!date) return null;
+  const days = Math.ceil((date.getTime() - now.getTime()) / 86_400_000);
   if (days < 0) return "expired" as const;
   if (days <= soonDays) return "soon" as const;
   return "ok" as const;
 }
+
+/** Warranty state relative to today; "soon" means within 90 days. */
+export const warrantyState = (expiresAt: Date | null | undefined, now = new Date()) => dueState(expiresAt, 90, now);

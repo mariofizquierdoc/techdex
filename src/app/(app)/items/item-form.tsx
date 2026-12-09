@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Field, FormError, SubmitButton, useFormAction } from "@/components/form";
 import type { ActionState } from "@/lib/action";
 import { OWNERSHIPS, OWNERSHIP_LABEL } from "@/lib/labels";
+import { OptionalSelect } from "@/components/optional-select";
 import { SpecsEditor } from "./specs-editor";
 
 export type ItemFormValues = {
@@ -26,12 +27,14 @@ export type ItemFormValues = {
   warrantyExpiresAt: string;
   locationId: string;
   ownership: string;
+  contractId: string;
 };
 
 export function ItemForm({
   action,
   categories,
   locations,
+  contracts,
   defaults,
   cancelHref,
   isEdit = false,
@@ -39,6 +42,8 @@ export function ItemForm({
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   categories: { id: string; name: string }[];
   locations: { id: string; name: string }[];
+  /** Lease / outsourcing contracts (services) a non-owned item can belong to. */
+  contracts: { id: string; name: string }[];
   defaults?: Partial<ItemFormValues>;
   cancelHref: string;
   isEdit?: boolean;
@@ -114,6 +119,9 @@ export function ItemForm({
                 ))}
               </SelectContent>
             </Select>
+          </Field>
+          <Field label="Contract" htmlFor="contractId" error={err.contractId} hint="For leased or outsourced items; ignored when owned">
+            <OptionalSelect id="contractId" name="contractId" options={contracts} defaultValue={defaults?.contractId} />
           </Field>
           <Field label="Invoice / PO number" htmlFor="invoiceNumber" error={err.invoiceNumber}>
             <Input id="invoiceNumber" name="invoiceNumber" defaultValue={defaults?.invoiceNumber} placeholder="INV-2026-0142" />

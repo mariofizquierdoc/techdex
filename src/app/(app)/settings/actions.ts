@@ -8,6 +8,7 @@ import { runAction, type ActionState } from "@/lib/action";
 import { db } from "@/lib/db";
 import { DomainError, deleteBranch, deleteCategory, deleteDepartment, deleteLocation } from "@/lib/inventory";
 import { ROLES } from "@/lib/labels";
+import { deleteVendor } from "@/lib/services";
 import { categorySchema, formToObject, locationSchema, namedSchema, passwordSchema, userSchema } from "@/lib/validation";
 
 // ---------- Categories ----------
@@ -100,6 +101,28 @@ export async function deleteDepartmentAction(departmentId: string): Promise<Acti
     await requireAdmin();
     await deleteDepartment(departmentId);
   }, "Department deleted");
+  if (state.ok) revalidatePath("/", "layout");
+  return state;
+}
+
+// ---------- Vendors ----------
+
+export async function saveVendorAction(vendorId: string | null, _prev: ActionState, formData: FormData): Promise<ActionState> {
+  const state = await runAction(async () => {
+    await requireAdmin();
+    const data = namedSchema.parse(formToObject(formData));
+    if (vendorId) await db.vendor.update({ where: { id: vendorId }, data });
+    else await db.vendor.create({ data });
+  }, vendorId ? "Vendor renamed" : "Vendor added");
+  if (state.ok) revalidatePath("/", "layout");
+  return state;
+}
+
+export async function deleteVendorAction(vendorId: string): Promise<ActionState> {
+  const state = await runAction(async () => {
+    await requireAdmin();
+    await deleteVendor(vendorId);
+  }, "Vendor deleted");
   if (state.ok) revalidatePath("/", "layout");
   return state;
 }

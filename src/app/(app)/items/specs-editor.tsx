@@ -12,7 +12,18 @@ type Row = { key: number; name: string; value: string };
  * Key/value editor for Item.specs. Rows are serialised into one hidden `specs` input as a JSON
  * object, because formToObject keeps a single value per field name.
  */
-export function SpecsEditor({ defaultValue }: { defaultValue?: [string, string][] }) {
+export function SpecsEditor({
+  defaultValue,
+  name = "specs",
+  namePlaceholder = "RAM",
+  valuePlaceholder = "16 GB",
+}: {
+  defaultValue?: [string, string][];
+  /** Form field name for the hidden JSON input; the first row's input gets this as its id. */
+  name?: string;
+  namePlaceholder?: string;
+  valuePlaceholder?: string;
+}) {
   const nextKey = React.useRef(0);
   const row = (name = "", value = ""): Row => ({ key: nextKey.current++, name, value });
   const [rows, setRows] = React.useState<Row[]>(() =>
@@ -27,16 +38,16 @@ export function SpecsEditor({ defaultValue }: { defaultValue?: [string, string][
 
   return (
     <div className="grid gap-2">
-      <input type="hidden" name="specs" value={json} />
+      <input type="hidden" name={name} value={json} />
       {rows.map((r, i) => (
         <div key={r.key} className="flex gap-2">
-          <Input id={i === 0 ? "specs" : undefined} aria-label="Spec name" placeholder="RAM" value={r.name} onChange={(e) => update(r.key, { name: e.target.value })} className="w-40" />
-          <Input aria-label="Spec value" placeholder="16 GB" value={r.value} onChange={(e) => update(r.key, { value: e.target.value })} />
+          <Input id={i === 0 ? name : undefined} aria-label="Name" placeholder={namePlaceholder} value={r.name} onChange={(e) => update(r.key, { name: e.target.value })} className="w-40" />
+          <Input aria-label="Value" placeholder={valuePlaceholder} value={r.value} onChange={(e) => update(r.key, { value: e.target.value })} />
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            aria-label="Remove spec"
+            aria-label="Remove row"
             onClick={() => setRows((rs) => (rs.length > 1 ? rs.filter((x) => x.key !== r.key) : [row()]))}
           >
             <XIcon />
@@ -45,7 +56,7 @@ export function SpecsEditor({ defaultValue }: { defaultValue?: [string, string][
       ))}
       <div>
         <Button type="button" variant="outline" size="sm" disabled={rows.length >= MAX_SPECS} onClick={() => setRows((rs) => [...rs, row()])}>
-          <PlusIcon /> Add spec
+          <PlusIcon /> Add row
         </Button>
       </div>
     </div>

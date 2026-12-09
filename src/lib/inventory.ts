@@ -42,6 +42,12 @@ async function assertLocation(tx: Tx, locationId: string | undefined | null) {
   if (!loc) throw new DomainError("Location not found");
 }
 
+async function assertContract(tx: Tx, contractId: string | undefined | null) {
+  if (contractId && !(await tx.service.findUnique({ where: { id: contractId }, select: { id: true } }))) {
+    throw new DomainError("Contract not found");
+  }
+}
+
 /** Status fields on an event: only set when the status actually changes. */
 function statusChange(from: ItemStatus, to: ItemStatus) {
   return from === to ? {} : { fromStatus: from, toStatus: to };
@@ -82,6 +88,8 @@ function itemFields(input: ItemInput) {
     invoiceNumber: input.invoiceNumber ?? null,
     warrantyExpiresAt: input.warrantyExpiresAt ?? null,
     ownership: input.ownership,
+    // A contract only makes sense for items the company doesn't own.
+    contractId: input.ownership === "OWNED" ? null : (input.contractId ?? null),
   };
 }
 
@@ -90,6 +98,7 @@ export async function createItem(input: ItemInput, userId: string) {
   return db.$transaction(async (tx) => {
     await assertLocation(tx, input.locationId);
     if (!(await tx.category.findUnique({ where: { id: input.categoryId } }))) throw new DomainError("Category not found");
+    await assertContract(tx, input.contractId);
     const assetTag = input.assetTag ?? (await nextAssetTag(tx, input.categoryId));
     const item = await tx.item.create({
       data: {
@@ -119,6 +128,7 @@ export async function createItem(input: ItemInput, userId: string) {
 export async function updateItem(itemId: string, input: Omit<ItemInput, "condition" | "locationId">) {
   return db.$transaction(async (tx) => {
     await getItemOrThrow(tx, itemId);
+    await assertContract(tx, input.contractId);
     return tx.item.update({
       where: { id: itemId },
       data: { ...itemFields(input as ItemInput), ...(input.assetTag ? { assetTag: input.assetTag } : {}) },
@@ -557,32 +567,35 @@ export async function deleteLocation(locationId: string) {
 
 /** Number of records using a department; it can only be deleted when this is 0. */
 export async function departmentUsage(departmentId: string) {
-  const [people, assignments] = await Promise.all([
+  const [people, assignments, services, serviceEvents] = await Promise.all([
     db.person.count({ where: { departmentId } }),
     db.assignment.count({ where: { departmentId } }),
+    db.service.count({ where: { departmentId } }),
+    db.serviceEvent.count({ where: { departmentId } }),
   ]);
-  return people + assignments;
+  return people + assignments + services + serviceEvents;
 }
 
 export async function deleteDepartment(departmentId: string) {
   if ((await departmentUsage(departmentId)) > 0) {
-    throw new DomainError("Department is used by people or item history and can't be deleted. Rename it instead.");
+    throw new DomainError("Department is used by people, items or services and can't be deleted. Rename it instead.");
   }
   await db.department.delete({ where: { id: departmentId } });
 }
 
 /** Number of records using a branch; it can only be deleted when this is 0. */
 export async function branchUsage(branchId: string) {
-  const [locations, people] = await Promise.all([
+  const [locations, people, services] = await Promise.all([
     db.location.count({ where: { branchId } }),
     db.person.count({ where: { branchId } }),
+    db.service.count({ where: { branchId } }),
   ]);
-  return locations + people;
+  return locations + people + services;
 }
 
 export async function deleteBranch(branchId: string) {
   if ((await branchUsage(branchId)) > 0) {
-    throw new DomainError("Branch has locations or people and can't be deleted. Rename it instead.");
+    throw new DomainError("Branch has locations, people or services and can't be deleted. Rename it instead.");
   }
   await db.branch.delete({ where: { id: branchId } });
 }

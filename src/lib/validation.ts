@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ITEM_STATUSES, OWNERSHIPS, ROLES } from "./labels";
+import { ITEM_STATUSES, OWNERSHIPS, ROLES, SERVICE_STATUSES, SERVICE_TYPES } from "./labels";
 import { parseDateInput, toCents } from "./format";
 
 // Form inputs arrive as strings; empty strings mean "not provided".
@@ -38,7 +38,7 @@ const money = z
 
 export const MAX_SPECS = 30;
 
-/** Specs arrive as a JSON object string from the specs editor's hidden input. */
+/** Specs / details arrive as a JSON object string from the key/value editor's hidden input. */
 const specs = z
   .string()
   .optional()
@@ -63,6 +63,14 @@ const specs = z
     return entries.length ? Object.fromEntries(entries) : undefined;
   });
 
+/** Billing period in months from a select; "0" or empty means one-off. */
+const billingMonths = z
+  .string()
+  .optional()
+  .transform((v) => (v ? Number(v) : undefined))
+  .pipe(z.number().int().min(0).max(120).optional())
+  .transform((v) => (v ? v : undefined));
+
 const checkbox = z
   .string()
   .optional()
@@ -85,6 +93,8 @@ export const itemSchema = z.object({
   /** Initial location; only used when creating. Later moves go through events. */
   locationId: optional(),
   ownership: z.enum(OWNERSHIPS).default("OWNED"),
+  /** Lease / outsourcing contract (a service); ignored for owned items. */
+  contractId: optional(),
 });
 export type ItemInput = z.infer<typeof itemSchema>;
 
@@ -175,6 +185,80 @@ export const locationSchema = z.object({
   name: required("Name", 100),
   branchId: required("Branch"),
 });
+
+// ---------- Services ----------
+
+/** Person or department holding a service; both empty means nobody. */
+const serviceHolder = {
+  personId: optional(),
+  departmentId: optional(),
+};
+const oneHolderAtMost = (v: { personId?: string; departmentId?: string }, ctx: z.RefinementCtx) => {
+  if (v.personId && v.departmentId) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["departmentId"], message: "Choose a person or a department, not both" });
+  }
+};
+
+/** Descriptive fields, editable at any time. */
+const serviceFields = {
+  type: z.enum(SERVICE_TYPES, { message: "Choose a type" }),
+  name: required("Name", 200),
+  identifier: optional(200),
+  vendorId: optional(),
+  parentId: optional(),
+  branchId: optional(),
+  paymentMethod: optional(100),
+  details: specs,
+  notes: optional(2000),
+};
+
+export const serviceSchema = z
+  .object({
+    ...serviceFields,
+    ...serviceHolder,
+    cost: money,
+    billingMonths,
+    renewsAt: optionalDate,
+    startedAt: optionalDate,
+  })
+  .superRefine(oneHolderAtMost);
+export type ServiceInput = z.infer<typeof serviceSchema>;
+
+export const serviceEditSchema = z.object(serviceFields);
+export type ServiceEditInput = z.infer<typeof serviceEditSchema>;
+
+export const serviceHolderSchema = z
+  .object({ ...serviceHolder, occurredAt: requiredDate("Date"), notes: optional(1000) })
+  .superRefine(oneHolderAtMost);
+export type ServiceHolderInput = z.infer<typeof serviceHolderSchema>;
+
+export const serviceCostSchema = z.object({
+  cost: money,
+  billingMonths,
+  occurredAt: requiredDate("Date"),
+  notes: optional(1000),
+});
+export type ServiceCostInput = z.infer<typeof serviceCostSchema>;
+
+export const serviceRenewSchema = z.object({
+  renewsAt: requiredDate("Next renewal"),
+  occurredAt: requiredDate("Date"),
+  notes: optional(1000),
+});
+export type ServiceRenewInput = z.infer<typeof serviceRenewSchema>;
+
+export const serviceStatusSchema = z.object({
+  toStatus: z.enum(SERVICE_STATUSES, { message: "Choose a status" }),
+  occurredAt: requiredDate("Date"),
+  notes: optional(1000),
+});
+export type ServiceStatusInput = z.infer<typeof serviceStatusSchema>;
+
+export const serviceNoteSchema = z.object({
+  occurredAt: requiredDate("Date"),
+  notes: required("Note", 1000),
+});
+export type ServiceNoteInput = z.infer<typeof serviceNoteSchema>;
 
 /** Branches, departments, vendors: just a name. */
 export const namedSchema = z.object({

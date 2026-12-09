@@ -241,12 +241,74 @@ async function main() {
     ],
   });
 
+  // Services: a PBX contract with its lines, a mobile line, a domain due for renewal, a printer lease.
+  const vendors: Record<string, string> = {};
+  for (const name of ["Claro", "Movistar", "CNT", "NIC.ec", "Kyocera Leasing"]) {
+    vendors[name] = (await db.vendor.upsert({ where: { name }, update: {}, create: { name } })).id;
+  }
+  const service = async (data: Parameters<typeof db.service.create>[0]["data"], startedAt: Date) => {
+    const svc = await db.service.create({ data });
+    await db.serviceEvent.create({
+      data: {
+        serviceId: svc.id,
+        type: "CREATED",
+        occurredAt: startedAt,
+        personId: svc.personId,
+        departmentId: svc.departmentId,
+        costCents: svc.costCents,
+        billingMonths: svc.billingMonths,
+        renewsAt: svc.renewsAt,
+        toStatus: svc.status,
+        ...by,
+      },
+    });
+    return svc;
+  };
+  const pbx = await service(
+    { type: "PBX", name: "PBX Guayaquil", identifier: "Contract 44140927", vendorId: vendors.CNT, branchId: branches.Guayaquil, costCents: 8091, billingMonths: 1 },
+    day("2024-01-15"),
+  );
+  for (const [n, number] of [["Reception", "042273291"], ["Accounting", "045262671"]] as const) {
+    await service(
+      { type: "LANDLINE", name: `PBX line ${n}`, identifier: number, parentId: pbx.id, vendorId: vendors.CNT, branchId: branches.Guayaquil, costCents: 1463, billingMonths: 1 },
+      day("2024-01-15"),
+    );
+  }
+  await service(
+    { type: "MOBILE_LINE", name: "Base Contabilidad", identifier: "0990000001", vendorId: vendors.Claro, departmentId: departments.Contabilidad, branchId: branches.Guayaquil, costCents: 1150, billingMonths: 1 },
+    day("2025-03-01"),
+  );
+  const soon = new Date();
+  soon.setDate(soon.getDate() + 20);
+  await service(
+    { type: "DOMAIN", name: "Company domain", identifier: "example.ec", vendorId: vendors["NIC.ec"], costCents: 3500, billingMonths: 12, renewsAt: soon, paymentMethod: "Credit card" },
+    day("2023-06-01"),
+  );
+  const lease = await service(
+    { type: "PRINTER_LEASE", name: "Printer contract 2024", vendorId: vendors["Kyocera Leasing"], branchId: branches.Guayaquil, costCents: 45000, billingMonths: 1 },
+    day("2024-02-01"),
+  );
+  await db.item.create({
+    data: {
+      assetTag: "PR-0001",
+      categoryId: categories.Printer,
+      brand: "Kyocera",
+      model: "PA5500x",
+      description: "Network laser printer (leased)",
+      status: "IN_USE",
+      ownership: "LEASED",
+      contractId: lease.id,
+      locationId: loc["HQ, floor 2"],
+      events: { create: [{ type: "PURCHASED", occurredAt: day("2024-02-01"), locationId: loc["HQ, floor 2"], toStatus: "IN_STORAGE", ...by }] },
+    },
+  });
+
   // Keep auto-generated tags after the hand-written sample ones.
-  for (const [name, used] of [["Laptop", 1], ["Monitor", 2], ["Phone", 1], ["Peripheral", 1], ["Desktop", 1]] as const) {
+  for (const [name, used] of [["Laptop", 1], ["Monitor", 2], ["Phone", 1], ["Peripheral", 1], ["Desktop", 1], ["Printer", 1]] as const) {
     await db.category.update({ where: { id: categories[name] }, data: { tagCounter: used } });
   }
 
-  console.log(`Seeded users (${adminEmail}, ${viewerEmail}), categories, branches, locations, departments, 3 people and 6 items.`);
+  console.log(`Seeded users (${adminEmail}, ${viewerEmail}), categories, branches, locations, departments, 3 people, 7 items and 6 services.`);
 }
 
 main()

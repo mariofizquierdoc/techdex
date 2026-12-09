@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { resetDb } from "../../test/reset-db";
 import { db } from "./db";
 import {
   DomainError,
@@ -57,16 +58,7 @@ const person = (name: string, extra: { active?: boolean; jobTitle?: string } = {
   db.person.create({ data: { name, email: `${name.toLowerCase()}@x.com`, ...extra } });
 
 beforeEach(async () => {
-  await db.itemEvent.deleteMany();
-  await db.assignment.deleteMany();
-  await db.item.deleteMany();
-  await db.person.deleteMany();
-  await db.category.deleteMany();
-  await db.location.deleteMany();
-  await db.department.deleteMany();
-  await db.branch.deleteMany();
-  await db.category.deleteMany();
-  await db.user.deleteMany();
+  await resetDb();
   userId = (await db.user.create({ data: { email: "a@x.com", name: "A", passwordHash: "x", role: "ADMIN" } })).id;
   categoryId = (await db.category.create({ data: { name: "Laptop", prefix: "LT" } })).id;
   branchId = (await db.branch.create({ data: { name: "Guayaquil" } })).id;

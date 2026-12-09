@@ -8,6 +8,8 @@ import { StatusBadge } from "@/components/status-badge";
 import { requireUser } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/format";
+import { SERVICE_TYPE_LABEL } from "@/lib/labels";
+import { ServiceStatusBadge } from "@/components/service-status-badge";
 import { timelineInclude, timelineOrder, toTimelineEvent } from "@/lib/timeline";
 import { Timeline } from "../../items/[id]/timeline";
 
@@ -26,6 +28,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
     include: {
       department: true,
       branch: true,
+      services: { orderBy: { name: "asc" } },
       assignments: {
         orderBy: { startedAt: "desc" },
         include: { item: { include: { category: true } }, location: true },
@@ -138,6 +141,29 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
             )}
           </CardContent>
         </Card>
+
+        {person.services.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Services held ({person.services.length})</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ul className="grid gap-2 text-sm">
+                {person.services.map((s) => (
+                  <li key={s.id} className="flex items-center justify-between gap-2">
+                    <span>
+                      <Link href={`/services/${s.id}`} className="font-medium hover:underline">
+                        {s.name}
+                      </Link>{" "}
+                      <span className="text-muted-foreground">{[SERVICE_TYPE_LABEL[s.type], s.identifier].filter(Boolean).join(" · ")}</span>
+                    </span>
+                    <ServiceStatusBadge status={s.status} />
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        )}
       </div>
     </div>
   );

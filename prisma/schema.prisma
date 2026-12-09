@@ -38,32 +38,65 @@ enum EventType {
   DETACHED
 }
 
+enum ServiceType {
+  MOBILE_LINE
+  LANDLINE
+  PBX
+  INTERNET
+  LICENSE
+  DOMAIN
+  SSL
+  HOSTING
+  PRINTER_LEASE
+  OTHER
+}
+
+enum ServiceStatus {
+  ACTIVE
+  TO_REPLACE
+  TO_CANCEL
+  CANCELLED
+}
+
+enum ServiceEventType {
+  CREATED
+  IMPORTED
+  HOLDER_CHANGED
+  COST_CHANGED
+  RENEWED
+  STATUS_CHANGED
+  NOTE
+}
+
 /// App login accounts.
 model User {
-  id           String      @id @default(cuid())
-  email        String      @unique
-  name         String
-  passwordHash String
-  role         Role        @default(VIEWER)
-  createdAt    DateTime    @default(now())
-  events       ItemEvent[] @relation("EventAuthor")
+  id            String         @id @default(cuid())
+  email         String         @unique
+  name          String
+  passwordHash  String
+  role          Role           @default(VIEWER)
+  createdAt     DateTime       @default(now())
+  events        ItemEvent[]    @relation("EventAuthor")
+  serviceEvents ServiceEvent[] @relation("ServiceEventAuthor")
 }
 
 /// People items can be assigned to.
 model Person {
-  id           String       @id @default(cuid())
-  name         String
-  email        String       @unique
+  id            String         @id @default(cuid())
+  name          String
+  email         String         @unique
   /// Current job title; copied onto each Assignment at hand-over.
-  jobTitle     String?
-  departmentId String?
-  department   Department?  @relation(fields: [departmentId], references: [id])
-  branchId     String?
-  branch       Branch?      @relation(fields: [branchId], references: [id])
-  active       Boolean      @default(true)
-  createdAt    DateTime     @default(now())
-  assignments  Assignment[]
-  events       ItemEvent[]
+  jobTitle      String?
+  departmentId  String?
+  department    Department?    @relation(fields: [departmentId], references: [id])
+  branchId      String?
+  branch        Branch?        @relation(fields: [branchId], references: [id])
+  active        Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  assignments   Assignment[]
+  events        ItemEvent[]
+  services      Service[]
+  serviceEvents ServiceEvent[]
 
   @@index([departmentId])
   @@index([branchId])
@@ -75,13 +108,16 @@ model Branch {
   name      String     @unique
   locations Location[]
   people    Person[]
+  services  Service[]
 }
 
 model Department {
-  id          String       @id @default(cuid())
-  name        String       @unique
-  people      Person[]
-  assignments Assignment[]
+  id            String         @id @default(cuid())
+  name          String         @unique
+  people        Person[]
+  assignments   Assignment[]
+  services      Service[]
+  serviceEvents ServiceEvent[]
 }
 
 model Category {
@@ -130,6 +166,9 @@ model Item {
   locationId         String?
   location           Location?    @relation(fields: [locationId], references: [id])
   ownership          Ownership    @default(OWNED)
+  /// Lease / outsourcing contract for items that aren't owned.
+  contractId         String?
+  contract           Service?     @relation(fields: [contractId], references: [id])
   /// Set on monitors, UPSs, etc. attached to a PC; they follow it when it is reassigned, returned or moved.
   attachedToId       String?
   attachedTo         Item?        @relation("Attachment", fields: [attachedToId], references: [id])
@@ -144,6 +183,7 @@ model Item {
   @@index([locationId])
   @@index([warrantyExpiresAt])
   @@index([attachedToId])
+  @@index([contractId])
 }
 
 /// One row per holding period, held by a person or a department (exactly one; enforced in
@@ -199,4 +239,82 @@ model ItemEvent {
   @@index([itemId, occurredAt])
   @@index([personId])
   @@index([assignmentId])
+}
+
+model Vendor {
+  id       String    @id @default(cuid())
+  name     String    @unique
+  services Service[]
+}
+
+/// Recurring things the company pays for: phone lines, PBX contracts, internet links, licences,
+/// domains, certificates, hosting, printer leases. History lives in ServiceEvent.
+model Service {
+  id            String         @id @default(cuid())
+  type          ServiceType
+  name          String
+  /// Phone number, domain, contract number…
+  identifier    String?
+  vendorId      String?
+  vendor        Vendor?        @relation(fields: [vendorId], references: [id])
+  /// A contract (PBX, printer lease) groups its lines / sub-services.
+  parentId      String?
+  parent        Service?       @relation("Contract", fields: [parentId], references: [id])
+  children      Service[]      @relation("Contract")
+  /// Price per billing period, in cents.
+  costCents     Int?
+  /// Length of the billing period in months: 1 monthly, 12 yearly, 48 for a 4-year certificate. Null = one-off.
+  billingMonths Int?
+  renewsAt      DateTime?
+  paymentMethod String?
+  status        ServiceStatus  @default(ACTIVE)
+  /// Current holder: a person, a department, or neither.
+  personId      String?
+  person        Person?        @relation(fields: [personId], references: [id])
+  departmentId  String?
+  department    Department?    @relation(fields: [departmentId], references: [id])
+  branchId      String?
+  branch        Branch?        @relation(fields: [branchId], references: [id])
+  /// Free-form details, e.g. { "SIM": "eSIM" }.
+  details       Json?
+  notes         String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  items         Item[]
+  events        ServiceEvent[]
+
+  @@index([type])
+  @@index([status])
+  @@index([renewsAt])
+  @@index([parentId])
+  @@index([personId])
+  @@index([departmentId])
+}
+
+/// Immutable history of a service.
+model ServiceEvent {
+  id            String           @id @default(cuid())
+  serviceId     String
+  service       Service          @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  type          ServiceEventType
+  occurredAt    DateTime
+  /// Holder after the event (HOLDER_CHANGED, CREATED, IMPORTED).
+  personId      String?
+  person        Person?          @relation(fields: [personId], references: [id])
+  departmentId  String?
+  department    Department?      @relation(fields: [departmentId], references: [id])
+  /// Price after the event (COST_CHANGED, CREATED, IMPORTED).
+  costCents     Int?
+  billingMonths Int?
+  /// New renewal date (RENEWED).
+  renewsAt      DateTime?
+  /// Set only when the event changed the status.
+  fromStatus    ServiceStatus?
+  toStatus      ServiceStatus?
+  notes         String?
+  createdById   String
+  createdBy     User             @relation("ServiceEventAuthor", fields: [createdById], references: [id])
+  createdAt     DateTime         @default(now())
+
+  @@index([serviceId, occurredAt])
 }

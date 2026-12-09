@@ -13,9 +13,14 @@ export default async function EditItemPage({ params }: { params: Promise<{ id: s
   const user = await requireUser();
   if (user.role !== "ADMIN") redirect(`/items/${id}`);
 
-  const [item, categories] = await Promise.all([
+  const [item, categories, contracts] = await Promise.all([
     db.item.findUnique({ where: { id } }),
     db.category.findMany({ orderBy: { name: "asc" } }),
+    db.service.findMany({
+    where: { parentId: null, status: { not: "CANCELLED" } },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+  }),
   ]);
   if (!item) notFound();
 
@@ -27,6 +32,7 @@ export default async function EditItemPage({ params }: { params: Promise<{ id: s
         action={updateItemAction.bind(null, item.id)}
         categories={categories}
         locations={[]}
+        contracts={contracts}
         cancelHref={`/items/${item.id}`}
         defaults={{
           assetTag: item.assetTag,
@@ -39,6 +45,7 @@ export default async function EditItemPage({ params }: { params: Promise<{ id: s
           invoiceNumber: item.invoiceNumber ?? "",
           warrantyExpiresAt: toDateInput(item.warrantyExpiresAt),
           ownership: item.ownership,
+          contractId: item.contractId ?? "",
           purchasePrice: item.purchasePriceCents != null ? (item.purchasePriceCents / 100).toFixed(2) : "",
           purchasedAt: toDateInput(item.purchasedAt),
         }}

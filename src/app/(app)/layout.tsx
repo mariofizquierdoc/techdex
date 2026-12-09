@@ -14,6 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const links = [
     { href: "/", label: "Dashboard" },
     { href: "/items", label: "Items" },
+    { href: "/services", label: "Services" },
     { href: "/people", label: "People" },
   ];
   const settings =
@@ -23,6 +24,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           { href: "/settings/branches", label: "Branches" },
           { href: "/settings/locations", label: "Locations" },
           { href: "/settings/departments", label: "Departments" },
+          { href: "/settings/vendors", label: "Vendors" },
           { href: "/settings/users", label: "Users" },
         ]
       : [];
