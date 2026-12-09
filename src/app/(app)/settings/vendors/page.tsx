@@ -18,8 +18,9 @@ export default async function VendorsPage() {
         <p className="text-sm text-muted-foreground">Carriers and providers: Claro, Movistar, CNT, hosting, certificate issuers…</p>
       </div>
       <NamedList
-        noun="vendor"
-        countLabel="Services"
+        noun="proveedor"
+        gender="m"
+        countLabel="Servicios"
         rows={vendors.map((v) => ({ id: v.id, name: v.name, count: v._count.services, inUse: v._count.services > 0 }))}
         saveAction={saveVendorAction}
         deleteAction={deleteVendorAction}

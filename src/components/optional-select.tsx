@@ -12,7 +12,7 @@ export function OptionalSelect({
   name,
   options,
   defaultValue,
-  noneLabel = "None",
+  noneLabel = "Ninguno",
 }: {
   id: string;
   name: string;

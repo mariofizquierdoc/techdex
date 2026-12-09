@@ -21,8 +21,9 @@ export default async function DepartmentsPage() {
         <p className="text-sm text-muted-foreground">People belong to a department, and shared devices can be assigned to one.</p>
       </div>
       <NamedList
-        noun="department"
-        countLabel="People"
+        noun="departamento"
+        gender="m"
+        countLabel="Personas"
         rows={departments.map((d) => ({
           id: d.id,
           name: d.name,

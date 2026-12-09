@@ -26,7 +26,7 @@ export function ActionDialog({
   description,
   trigger,
   action,
-  submitLabel = "Save",
+  submitLabel = "Guardar",
   children,
 }: {
   title: string;
@@ -73,7 +73,7 @@ function DialogForm({
 
   React.useEffect(() => {
     if (state.ok) {
-      toast.success(state.message ?? "Saved");
+      toast.success(state.message ?? "Guardado");
       onDoneRef.current();
     }
   }, [state]);
@@ -84,7 +84,7 @@ function DialogForm({
       <FormError message={state.error} />
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone}>
-          Cancel
+          Cancelar
         </Button>
         <SubmitButton pending={pending}>{submitLabel}</SubmitButton>
       </DialogFooter>

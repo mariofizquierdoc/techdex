@@ -21,8 +21,9 @@ export default async function BranchesPage() {
         <p className="text-sm text-muted-foreground">Company sites. Each location belongs to a branch.</p>
       </div>
       <NamedList
-        noun="branch"
-        countLabel="Locations"
+        noun="sucursal"
+        gender="f"
+        countLabel="Ubicaciones"
         rows={branches.map((b) => ({
           id: b.id,
           name: b.name,

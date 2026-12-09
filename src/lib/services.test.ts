@@ -57,10 +57,10 @@ describe("service lifecycle", () => {
     const s = await newService();
     const ana = await db.person.create({ data: { name: "Ana", email: "ana@x.com" } });
     await changeServiceHolder(s.id, { personId: ana.id, occurredAt: d("2026-02-01") }, userId);
-    await expect(changeServiceHolder(s.id, { personId: ana.id, occurredAt: d("2026-02-02") }, userId)).rejects.toThrow("already");
+    await expect(changeServiceHolder(s.id, { personId: ana.id, occurredAt: d("2026-02-02") }, userId)).rejects.toThrow("ya es el responsable");
     await changeServiceCost(s.id, { cost: 1380, billingMonths: 1, occurredAt: d("2026-03-01") }, userId);
     await renewService(s.id, { renewsAt: d("2027-03-01"), occurredAt: d("2026-03-01") }, userId);
-    await expect(renewService(s.id, { renewsAt: d("2027-01-01"), occurredAt: d("2026-03-02") }, userId)).rejects.toThrow("after");
+    await expect(renewService(s.id, { renewsAt: d("2027-01-01"), occurredAt: d("2026-03-02") }, userId)).rejects.toThrow("posterior");
     await addServiceNote(s.id, { notes: "SIM replaced", occurredAt: d("2026-04-01") }, userId);
 
     const after = await db.service.findUniqueOrThrow({ where: { id: s.id } });
@@ -76,13 +76,13 @@ describe("service lifecycle", () => {
     await changeServiceStatus(pbx.id, { toStatus: "CANCELLED", occurredAt: d("2026-05-01") }, userId);
     expect((await db.service.findUniqueOrThrow({ where: { id: line.id } })).status).toBe("CANCELLED");
     await expect(changeServiceStatus(pbx.id, { toStatus: "ACTIVE", occurredAt: d("2026-05-02") }, userId)).rejects.toThrow(DomainError);
-    await expect(changeServiceCost(line.id, { cost: 100, billingMonths: 1, occurredAt: d("2026-05-02") }, userId)).rejects.toThrow("cancelled");
+    await expect(changeServiceCost(line.id, { cost: 100, billingMonths: 1, occurredAt: d("2026-05-02") }, userId)).rejects.toThrow("cancelado");
   });
 
   it("keeps contracts one level deep", async () => {
     const pbx = await newService({ type: "PBX", name: "PBX" });
     const line = await newService({ type: "LANDLINE", name: "Line", parentId: pbx.id });
-    await expect(newService({ name: "Nested", parentId: line.id })).rejects.toThrow("itself part of a contract");
+    await expect(newService({ name: "Nested", parentId: line.id })).rejects.toThrow("ya forma parte de un contrato");
     await expect(
       updateService(pbx.id, { type: "PBX", name: "PBX", parentId: pbx.id, details: undefined } as never),
     ).rejects.toThrow(DomainError);
@@ -95,12 +95,12 @@ describe("service lifecycle", () => {
 
     const used = await newService();
     await addServiceNote(used.id, { notes: "x", occurredAt: d("2026-01-02") }, userId);
-    await expect(deleteService(used.id)).rejects.toThrow("Cancel it instead");
+    await expect(deleteService(used.id)).rejects.toThrow("Cancélelo en su lugar");
 
     const lease = await newService({ type: "PRINTER_LEASE", name: "Contrato impresoras 2024" });
     const cat = await db.category.create({ data: { name: "Printer", prefix: "PR" } });
     await createItem(itemSchema.parse({ categoryId: cat.id, description: "Kyocera", ownership: "LEASED", contractId: lease.id }), userId);
-    await expect(deleteService(lease.id)).rejects.toThrow("still has");
+    await expect(deleteService(lease.id)).rejects.toThrow("aún tiene");
   });
 
   it("drops the contract on owned items", async () => {

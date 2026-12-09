@@ -140,7 +140,7 @@ describe("assignItem", () => {
     const ana = await person("Ana");
     await changeStatus(item.id, { toStatus: "RETIRED", occurredAt: d("2026-02-01") }, userId);
     await expect(assignItem(item.id, { personId: ana.id, occurredAt: d("2026-02-02") }, userId)).rejects.toThrow(
-      "Retired items can't be assigned",
+      "no se pueden asignar",
     );
   });
 
@@ -170,7 +170,7 @@ describe("unassign / move / status / repair / note", () => {
       toStatus: "IN_STORAGE",
     });
     await expect(unassignItem(item.id, { toStatus: "IN_STORAGE", occurredAt: d("2026-03-02") }, userId)).rejects.toThrow(
-      "isn't assigned",
+      "no está asignado",
     );
   });
 
@@ -187,7 +187,7 @@ describe("unassign / move / status / repair / note", () => {
     const moved = await moveItem(item.id, { locationId: hq, occurredAt: d("2026-02-01") }, userId);
     expect(moved.locationId).toBe(hq);
     expect((await events(item.id)).at(-1)).toMatchObject({ type: "MOVED", locationId: hq, fromStatus: null });
-    await expect(moveItem(item.id, { locationId: hq, occurredAt: d("2026-02-02") }, userId)).rejects.toThrow("already");
+    await expect(moveItem(item.id, { locationId: hq, occurredAt: d("2026-02-02") }, userId)).rejects.toThrow("ya está en esa ubicación");
 
     const ana = await person("Ana");
     await assignItem(item.id, { personId: ana.id, occurredAt: d("2026-03-01") }, userId);
@@ -256,7 +256,7 @@ describe("deleteItem", () => {
     const item = await newItem();
     await addNote(item.id, { notes: "Scratch", setCondition: false, occurredAt: d("2026-02-01") }, userId);
     expect(await canDeleteItem(item.id)).toBe(false);
-    await expect(deleteItem(item.id)).rejects.toThrow("Retire it instead");
+    await expect(deleteItem(item.id)).rejects.toThrow("Dele de baja en su lugar");
     expect(await db.itemEvent.count({ where: { itemId: item.id } })).toBe(2);
   });
 
@@ -271,7 +271,7 @@ describe("setPersonActive", () => {
     const item = await newItem();
     const ana = await person("Ana");
     await assignItem(item.id, { personId: ana.id, occurredAt: d("2026-02-01") }, userId);
-    await expect(setPersonActive(ana.id, false)).rejects.toThrow("still has 1 item");
+    await expect(setPersonActive(ana.id, false)).rejects.toThrow("aún tiene 1 equipo");
     await unassignItem(item.id, { toStatus: "IN_STORAGE", occurredAt: d("2026-03-01") }, userId);
     await expect(setPersonActive(ana.id, false)).resolves.toMatchObject({ active: false });
   });
@@ -316,7 +316,7 @@ describe("department assignments", () => {
     );
     await assignItem(item.id, { personId: ana.id, occurredAt: d("2026-02-01") }, userId);
     await assignItem(item.id, { departmentId: caja.id, occurredAt: d("2026-03-01") }, userId);
-    expect((await events(item.id)).map((e) => [e.type, e.notes])).toContainEqual(["UNASSIGNED", "Reassigned to Caja"]);
+    expect((await events(item.id)).map((e) => [e.type, e.notes])).toContainEqual(["UNASSIGNED", "Reasignado a Caja"]);
   });
 
   it("blocks deleting departments and branches in use", async () => {
@@ -352,7 +352,7 @@ describe("attached items", () => {
 
     await assignItem(pc.id, { personId: ben.id, locationId: remote, occurredAt: d("2026-03-01") }, userId);
     expect((await assignments(monitor.id)).at(-1)).toMatchObject({ personId: ben.id, locationId: remote, endedAt: null });
-    expect((await events(monitor.id)).filter((e) => e.type === "ASSIGNED").map((e) => e.notes)).toContain("With DT-1");
+    expect((await events(monitor.id)).filter((e) => e.type === "ASSIGNED").map((e) => e.notes)).toContain("Con DT-1");
 
     await unassignItem(pc.id, { toStatus: "IN_STORAGE", locationId: storeroom, occurredAt: d("2026-04-01") }, userId);
     expect(await db.item.findUniqueOrThrow({ where: { id: monitor.id } })).toMatchObject({ status: "IN_STORAGE", locationId: storeroom });
@@ -377,12 +377,12 @@ describe("attached items", () => {
     const { pc, monitor } = await pcWithMonitor();
     const ups = await newItem("UP-1");
     await attachItem(monitor.id, { parentId: pc.id, occurredAt: d("2026-02-01") }, userId);
-    await expect(attachItem(ups.id, { parentId: monitor.id, occurredAt: d("2026-02-01") }, userId)).rejects.toThrow("itself attached");
-    await expect(attachItem(pc.id, { parentId: ups.id, occurredAt: d("2026-02-01") }, userId)).rejects.toThrow("has items attached");
+    await expect(attachItem(ups.id, { parentId: monitor.id, occurredAt: d("2026-02-01") }, userId)).rejects.toThrow("está vinculado a otro equipo");
+    await expect(attachItem(pc.id, { parentId: ups.id, occurredAt: d("2026-02-01") }, userId)).rejects.toThrow("tiene equipos vinculados");
     await expect(attachItem(pc.id, { parentId: pc.id, occurredAt: d("2026-02-01") }, userId)).rejects.toThrow(DomainError);
 
     const ana = await person("Ana");
-    await expect(assignItem(monitor.id, { personId: ana.id, occurredAt: d("2026-02-02") }, userId)).rejects.toThrow("detach");
+    await expect(assignItem(monitor.id, { personId: ana.id, occurredAt: d("2026-02-02") }, userId)).rejects.toThrow("desvincúlelo");
     await detachItem(monitor.id, { occurredAt: d("2026-02-03") }, userId);
     await assignItem(monitor.id, { personId: ana.id, occurredAt: d("2026-02-04") }, userId);
     expect((await events(pc.id)).map((e) => e.type)).toEqual(["PURCHASED", "ATTACHED", "DETACHED"]);
@@ -392,6 +392,6 @@ describe("attached items", () => {
     const { pc, monitor } = await pcWithMonitor();
     await attachItem(monitor.id, { parentId: pc.id, occurredAt: d("2026-02-01") }, userId);
     await detachItem(monitor.id, { occurredAt: d("2026-02-02") }, userId);
-    await expect(deleteItem(pc.id)).rejects.toThrow("history");
+    await expect(deleteItem(pc.id)).rejects.toThrow("historial");
   });
 });
