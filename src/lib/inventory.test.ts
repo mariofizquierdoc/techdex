@@ -4,6 +4,10 @@ import {
   DomainError,
   addNote,
   assignItem,
+  attachItem,
+  deleteBranch,
+  deleteDepartment,
+  detachItem,
   canDeleteItem,
   changeStatus,
   createItem,
@@ -21,9 +25,11 @@ let categoryId: string;
 let hq: string;
 let remote: string;
 let storeroom: string;
+let branchId: string;
 
 const d = (iso: string) => new Date(`${iso}T12:00:00`);
 
+/** tag "" means "generate one". */
 async function newItem(tag = "LT-1", extra: Record<string, string> = {}) {
   return createItem(
     itemSchema.parse({
@@ -57,11 +63,15 @@ beforeEach(async () => {
   await db.person.deleteMany();
   await db.category.deleteMany();
   await db.location.deleteMany();
+  await db.department.deleteMany();
+  await db.branch.deleteMany();
+  await db.category.deleteMany();
   await db.user.deleteMany();
   userId = (await db.user.create({ data: { email: "a@x.com", name: "A", passwordHash: "x", role: "ADMIN" } })).id;
-  categoryId = (await db.category.create({ data: { name: "Laptop" } })).id;
+  categoryId = (await db.category.create({ data: { name: "Laptop", prefix: "LT" } })).id;
+  branchId = (await db.branch.create({ data: { name: "Guayaquil" } })).id;
   [hq, remote, storeroom] = await Promise.all(
-    ["HQ", "Remote", "Storeroom"].map(async (name) => (await db.location.create({ data: { name } })).id),
+    ["HQ", "Remote", "Storeroom"].map(async (name) => (await db.location.create({ data: { name, branchId } })).id),
   );
 });
 
@@ -281,5 +291,115 @@ describe("deleteLocation", () => {
     await expect(deleteLocation(hq)).rejects.toThrow(DomainError);
     await deleteLocation(remote);
     expect(await db.location.findUnique({ where: { id: remote } })).toBeNull();
+  });
+});
+
+describe("asset tags", () => {
+  it("generates sequential tags per category and skips tags already typed by hand", async () => {
+    await newItem("LT-0002");
+    const a = await newItem("");
+    const b = await newItem("");
+    const c = await newItem("");
+    expect([a.assetTag, b.assetTag, c.assetTag]).toEqual(["LT-0001", "LT-0003", "LT-0004"]);
+  });
+});
+
+describe("department assignments", () => {
+  it("assigns to a department without a job title and leaves people untouched", async () => {
+    const item = await newItem();
+    const caja = await db.department.create({ data: { name: "Caja" } });
+    await assignItem(item.id, { departmentId: caja.id, jobTitle: "ignored", locationId: hq, occurredAt: d("2026-02-01") }, userId);
+    const [a] = await assignments(item.id);
+    expect(a).toMatchObject({ departmentId: caja.id, personId: null, jobTitle: null, endedAt: null });
+    expect((await events(item.id)).at(-1)).toMatchObject({ type: "ASSIGNED", personId: null, assignmentId: a.id });
+  });
+
+  it("requires exactly one target and records person → department as a reassignment", async () => {
+    const item = await newItem();
+    const ana = await person("Ana");
+    const caja = await db.department.create({ data: { name: "Caja" } });
+    await expect(assignItem(item.id, { occurredAt: d("2026-02-01") }, userId)).rejects.toThrow(DomainError);
+    await expect(assignItem(item.id, { personId: ana.id, departmentId: caja.id, occurredAt: d("2026-02-01") }, userId)).rejects.toThrow(
+      DomainError,
+    );
+    await assignItem(item.id, { personId: ana.id, occurredAt: d("2026-02-01") }, userId);
+    await assignItem(item.id, { departmentId: caja.id, occurredAt: d("2026-03-01") }, userId);
+    expect((await events(item.id)).map((e) => [e.type, e.notes])).toContainEqual(["UNASSIGNED", "Reassigned to Caja"]);
+  });
+
+  it("blocks deleting departments and branches in use", async () => {
+    const item = await newItem();
+    const caja = await db.department.create({ data: { name: "Caja" } });
+    await assignItem(item.id, { departmentId: caja.id, occurredAt: d("2026-02-01") }, userId);
+    await expect(deleteDepartment(caja.id)).rejects.toThrow(DomainError);
+    await expect(deleteBranch(branchId)).rejects.toThrow(DomainError);
+    const empty = await db.branch.create({ data: { name: "Manta" } });
+    await deleteBranch(empty.id);
+  });
+});
+
+describe("attached items", () => {
+  async function pcWithMonitor() {
+    const monitorCat = await db.category.create({ data: { name: "Monitor", prefix: "MN" } });
+    const pc = await newItem("DT-1", { locationId: storeroom });
+    const monitor = await createItem(
+      itemSchema.parse({ assetTag: "MN-1", categoryId: monitorCat.id, description: "Monitor", locationId: hq }),
+      userId,
+    );
+    return { pc, monitor };
+  }
+
+  it("attaching gives the child the parent's holder and location; it then follows assign, return and move", async () => {
+    const { pc, monitor } = await pcWithMonitor();
+    const ana = await person("Ana");
+    const ben = await person("Ben");
+    await assignItem(pc.id, { personId: ana.id, locationId: hq, occurredAt: d("2026-02-01") }, userId);
+    const attached = await attachItem(monitor.id, { parentId: pc.id, occurredAt: d("2026-02-02") }, userId);
+    expect(attached).toMatchObject({ attachedToId: pc.id, status: "IN_USE", locationId: hq });
+    expect((await assignments(monitor.id)).at(-1)).toMatchObject({ personId: ana.id, endedAt: null });
+
+    await assignItem(pc.id, { personId: ben.id, locationId: remote, occurredAt: d("2026-03-01") }, userId);
+    expect((await assignments(monitor.id)).at(-1)).toMatchObject({ personId: ben.id, locationId: remote, endedAt: null });
+    expect((await events(monitor.id)).filter((e) => e.type === "ASSIGNED").map((e) => e.notes)).toContain("With DT-1");
+
+    await unassignItem(pc.id, { toStatus: "IN_STORAGE", locationId: storeroom, occurredAt: d("2026-04-01") }, userId);
+    expect(await db.item.findUniqueOrThrow({ where: { id: monitor.id } })).toMatchObject({ status: "IN_STORAGE", locationId: storeroom });
+    expect((await assignments(monitor.id)).every((a) => a.endedAt)).toBe(true);
+
+    await moveItem(pc.id, { locationId: hq, occurredAt: d("2026-05-01") }, userId);
+    expect((await db.item.findUniqueOrThrow({ where: { id: monitor.id } })).locationId).toBe(hq);
+  });
+
+  it("in repair doesn't cascade; retiring does", async () => {
+    const { pc, monitor } = await pcWithMonitor();
+    const ana = await person("Ana");
+    await assignItem(pc.id, { personId: ana.id, occurredAt: d("2026-02-01") }, userId);
+    await attachItem(monitor.id, { parentId: pc.id, occurredAt: d("2026-02-01") }, userId);
+    await changeStatus(pc.id, { toStatus: "IN_REPAIR", occurredAt: d("2026-03-01") }, userId);
+    expect((await db.item.findUniqueOrThrow({ where: { id: monitor.id } })).status).toBe("IN_USE");
+    await changeStatus(pc.id, { toStatus: "RETIRED", occurredAt: d("2026-04-01") }, userId);
+    expect((await db.item.findUniqueOrThrow({ where: { id: monitor.id } })).status).toBe("RETIRED");
+  });
+
+  it("enforces one level, blocks handling an attached item on its own, and detaching frees it", async () => {
+    const { pc, monitor } = await pcWithMonitor();
+    const ups = await newItem("UP-1");
+    await attachItem(monitor.id, { parentId: pc.id, occurredAt: d("2026-02-01") }, userId);
+    await expect(attachItem(ups.id, { parentId: monitor.id, occurredAt: d("2026-02-01") }, userId)).rejects.toThrow("itself attached");
+    await expect(attachItem(pc.id, { parentId: ups.id, occurredAt: d("2026-02-01") }, userId)).rejects.toThrow("has items attached");
+    await expect(attachItem(pc.id, { parentId: pc.id, occurredAt: d("2026-02-01") }, userId)).rejects.toThrow(DomainError);
+
+    const ana = await person("Ana");
+    await expect(assignItem(monitor.id, { personId: ana.id, occurredAt: d("2026-02-02") }, userId)).rejects.toThrow("detach");
+    await detachItem(monitor.id, { occurredAt: d("2026-02-03") }, userId);
+    await assignItem(monitor.id, { personId: ana.id, occurredAt: d("2026-02-04") }, userId);
+    expect((await events(pc.id)).map((e) => e.type)).toEqual(["PURCHASED", "ATTACHED", "DETACHED"]);
+  });
+
+  it("items linked by attachment can't be deleted", async () => {
+    const { pc, monitor } = await pcWithMonitor();
+    await attachItem(monitor.id, { parentId: pc.id, occurredAt: d("2026-02-01") }, userId);
+    await detachItem(monitor.id, { occurredAt: d("2026-02-02") }, userId);
+    await expect(deleteItem(pc.id)).rejects.toThrow("history");
   });
 });

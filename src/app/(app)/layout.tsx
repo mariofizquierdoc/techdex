@@ -15,14 +15,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { href: "/", label: "Dashboard" },
     { href: "/items", label: "Items" },
     { href: "/people", label: "People" },
-    ...(user.role === "ADMIN"
+  ];
+  const settings =
+    user.role === "ADMIN"
       ? [
           { href: "/settings/categories", label: "Categories" },
+          { href: "/settings/branches", label: "Branches" },
           { href: "/settings/locations", label: "Locations" },
+          { href: "/settings/departments", label: "Departments" },
           { href: "/settings/users", label: "Users" },
         ]
-      : []),
-  ];
+      : [];
 
   return (
     <div className="min-h-svh bg-muted/30">
@@ -32,7 +35,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <MonitorSmartphoneIcon className="size-5" />
             techdex
           </Link>
-          <NavLinks links={links} />
+          <NavLinks links={links} settings={settings} />
           <div className="ml-auto flex items-center gap-3 text-sm">
             <span className="hidden text-muted-foreground sm:inline">{user.name}</span>
             <Badge variant="outline">{user.role === "ADMIN" ? "Admin" : "Viewer"}</Badge>

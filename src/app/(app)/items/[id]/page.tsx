@@ -8,9 +8,10 @@ import { requireUser } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { formatCents, formatDate } from "@/lib/format";
 import { canDeleteItem } from "@/lib/inventory";
+import { OWNERSHIP_LABEL, locationLabel, locationWithBranch } from "@/lib/labels";
 import { specsEntries, warrantyState } from "@/lib/specs";
 import { timelineInclude, timelineOrder, toTimelineEvent } from "@/lib/timeline";
-import { ItemActions } from "./item-actions";
+import { DetachButton, ItemActions } from "./item-actions";
 import { Timeline } from "./timeline";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -28,8 +29,10 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
     where: { id },
     include: {
       category: true,
-      location: true,
-      assignments: { where: { endedAt: null }, include: { person: true, location: true } },
+      location: locationWithBranch,
+      assignments: { where: { endedAt: null }, include: { person: true, department: true, location: locationWithBranch } },
+      attachedTo: { select: { id: true, assetTag: true, description: true } },
+      attached: { orderBy: { assetTag: "asc" }, include: { category: true } },
       events: { orderBy: timelineOrder, include: timelineInclude },
     },
   });
@@ -37,7 +40,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
   const current = item.assignments[0] ?? null;
 
   // Active people with their current title and last assignment location, to prefill the assign dialog.
-  const [people, locations, deletable] = await Promise.all([
+  const [people, departments, locations, attachTargets, deletable] = await Promise.all([
     isAdmin
       ? db.person.findMany({
           where: { active: true },
@@ -45,9 +48,19 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
           include: { assignments: { orderBy: { startedAt: "desc" }, take: 1, select: { locationId: true } } },
         })
       : [],
-    isAdmin ? db.location.findMany({ orderBy: { name: "asc" } }) : [],
+    isAdmin ? db.department.findMany({ orderBy: { name: "asc" } }) : [],
+    isAdmin ? db.location.findMany({ ...locationWithBranch, orderBy: [{ branch: { name: "asc" } }, { name: "asc" }] }) : [],
+    // Items this one could be attached to: not retired, not attached themselves, not this item.
+    isAdmin && !item.attachedToId && item.attached.length === 0 && item.status !== "RETIRED"
+      ? db.item.findMany({
+          where: { id: { not: item.id }, attachedToId: null, status: { not: "RETIRED" } },
+          orderBy: { assetTag: "asc" },
+          select: { id: true, assetTag: true, description: true },
+        })
+      : [],
     isAdmin ? canDeleteItem(item.id) : false,
   ]);
+  const holderName = current?.person?.name ?? current?.department?.name ?? null;
 
   const warranty = warrantyState(item.warrantyExpiresAt);
   const specs = specsEntries(item.specs);
@@ -56,7 +69,8 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
     ["Category", item.category.name],
     ["Brand / model", [item.brand, item.model].filter(Boolean).join(" ") || "—"],
     ["Serial number", item.serialNumber ?? "—"],
-    ["Location", item.location?.name ?? "—"],
+    ["Location", locationLabel(item.location) ?? "—"],
+    ["Ownership", OWNERSHIP_LABEL[item.ownership]],
     ["Purchase date", formatDate(item.purchasedAt)],
     ["Purchase price", formatCents(item.purchasePriceCents)],
     ["Invoice / PO", item.invoiceNumber ?? "—"],
@@ -95,17 +109,20 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
                 id: item.id,
                 assetTag: item.assetTag,
                 status: item.status,
-                assigneeName: current?.person.name ?? null,
+                assigneeName: holderName,
                 locationId: item.locationId,
+                attached: !!item.attachedToId,
                 deletable,
               }}
+              departments={departments.map((d) => ({ id: d.id, name: d.name }))}
+              attachTargets={attachTargets.map((t) => ({ id: t.id, name: `${t.assetTag} · ${t.description}` }))}
               people={people.map((p) => ({
                 id: p.id,
                 name: p.name,
                 jobTitle: p.jobTitle ?? "",
                 locationId: p.assignments[0]?.locationId ?? "",
               }))}
-              locations={locations.map((l) => ({ id: l.id, name: l.name }))}
+              locations={locations.map((l) => ({ id: l.id, name: locationLabel(l)! }))}
             />
           )}
         </div>
@@ -120,24 +137,67 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
             <CardContent>
               {current ? (
                 <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-                  <dt className="text-muted-foreground">Assignee</dt>
-                  <dd>
-                    <Link href={`/people/${current.person.id}`} className="font-medium hover:underline">
-                      {current.person.name}
-                    </Link>
-                  </dd>
-                  <dt className="text-muted-foreground">Job title</dt>
-                  <dd>{current.jobTitle ?? "—"}</dd>
+                  {current.person ? (
+                    <>
+                      <dt className="text-muted-foreground">Assignee</dt>
+                      <dd>
+                        <Link href={`/people/${current.person.id}`} className="font-medium hover:underline">
+                          {current.person.name}
+                        </Link>
+                      </dd>
+                      <dt className="text-muted-foreground">Job title</dt>
+                      <dd>{current.jobTitle ?? "—"}</dd>
+                    </>
+                  ) : (
+                    <>
+                      <dt className="text-muted-foreground">Department</dt>
+                      <dd className="font-medium">{current.department?.name ?? "—"}</dd>
+                    </>
+                  )}
                   <dt className="text-muted-foreground">Location</dt>
-                  <dd>{current.location?.name ?? "—"}</dd>
+                  <dd>{locationLabel(current.location) ?? "—"}</dd>
                   <dt className="text-muted-foreground">Since</dt>
                   <dd>{formatDate(current.startedAt)}</dd>
                 </dl>
               ) : (
                 <p className="text-sm text-muted-foreground">Not assigned to anyone.</p>
               )}
+              {item.attachedTo && (
+                <p className="mt-3 text-sm text-muted-foreground">
+                  Attached to{" "}
+                  <Link href={`/items/${item.attachedTo.id}`} className="font-mono font-medium text-foreground hover:underline">
+                    {item.attachedTo.assetTag}
+                  </Link>
+                  ; it follows that item when it is reassigned, returned or moved.
+                </p>
+              )}
             </CardContent>
           </Card>
+
+          {item.attached.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Attached items ({item.attached.length})</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ul className="grid gap-2 text-sm">
+                  {item.attached.map((a) => (
+                    <li key={a.id} className="flex items-center justify-between gap-2">
+                      <span>
+                        <Link href={`/items/${a.id}`} className="font-mono font-medium hover:underline">
+                          {a.assetTag}
+                        </Link>{" "}
+                        <span className="text-muted-foreground">
+                          {a.category.name} · {[a.brand, a.model].filter(Boolean).join(" ") || a.description}
+                        </span>
+                      </span>
+                      {isAdmin && <DetachButton itemId={a.id} assetTag={a.assetTag} />}
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          )}
 
           <Card>
             <CardHeader>

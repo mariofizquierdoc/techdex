@@ -8,15 +8,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { deleteCategoryAction, saveCategoryAction } from "../actions";
 
-type Category = { id: string; name: string };
+type Category = { id: string; name: string; prefix: string };
 
 export function CategoryDialog({ category }: { category?: Category }) {
   return (
     <ActionDialog
-      title={category ? "Rename category" : "Add category"}
+      title={category ? "Edit category" : "Add category"}
       trigger={
         category ? (
-          <Button variant="ghost" size="icon-sm" aria-label={`Rename ${category.name}`}>
+          <Button variant="ghost" size="icon-sm" aria-label={`Edit ${category.name}`}>
             <PencilIcon />
           </Button>
         ) : (
@@ -28,9 +28,19 @@ export function CategoryDialog({ category }: { category?: Category }) {
       action={saveCategoryAction.bind(null, category?.id ?? null)}
     >
       {(s) => (
-        <Field label="Name *" htmlFor="name" error={s.fieldErrors?.name}>
-          <Input id="name" name="name" defaultValue={category?.name} required autoFocus />
-        </Field>
+        <>
+          <Field label="Name *" htmlFor="name" error={s.fieldErrors?.name}>
+            <Input id="name" name="name" defaultValue={category?.name} required autoFocus />
+          </Field>
+          <Field
+            label="Asset tag prefix *"
+            htmlFor="prefix"
+            error={s.fieldErrors?.prefix}
+            hint="New items get tags like PREFIX-0001. Changing it doesn't rename existing tags."
+          >
+            <Input id="prefix" name="prefix" defaultValue={category?.prefix} required maxLength={5} className="w-32 font-mono uppercase" />
+          </Field>
+        </>
       )}
     </ActionDialog>
   );

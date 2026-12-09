@@ -38,6 +38,7 @@ export default async function EditItemPage({ params }: { params: Promise<{ id: s
           specs: specsEntries(item.specs),
           invoiceNumber: item.invoiceNumber ?? "",
           warrantyExpiresAt: toDateInput(item.warrantyExpiresAt),
+          ownership: item.ownership,
           purchasePrice: item.purchasePriceCents != null ? (item.purchasePriceCents / 100).toFixed(2) : "",
           purchasedAt: toDateInput(item.purchasedAt),
         }}

@@ -21,11 +21,15 @@ describe("itemSchema", () => {
     expect(r.purchasedAt?.getDate()).toBe(10);
   });
 
+  it("treats a blank asset tag as 'generate one'", () => {
+    expect(itemSchema.parse({ assetTag: " ", categoryId: "c1", description: "x" }).assetTag).toBeUndefined();
+  });
+
   it("rejects missing required fields and bad values", () => {
     const r = itemSchema.safeParse({ assetTag: "", categoryId: "", description: "x", purchasePrice: "abc", purchasedAt: "10/01/2026" });
     expect(r.success).toBe(false);
     const errs = r.error!.flatten().fieldErrors;
-    expect(Object.keys(errs).sort()).toEqual(["assetTag", "categoryId", "purchasePrice", "purchasedAt"]);
+    expect(Object.keys(errs).sort()).toEqual(["categoryId", "purchasePrice", "purchasedAt"]);
   });
 });
 
@@ -57,8 +61,11 @@ describe("repairSchema", () => {
 });
 
 describe("assignSchema / personSchema", () => {
-  it("requires a person and a date", () => {
-    expect(assignSchema.safeParse({ personId: "", occurredAt: "" }).success).toBe(false);
+  it("requires a date and exactly one of person or department", () => {
+    expect(assignSchema.safeParse({ personId: "p1", occurredAt: "" }).success).toBe(false);
+    expect(assignSchema.safeParse({ occurredAt: "2026-01-01" }).success).toBe(false);
+    expect(assignSchema.safeParse({ personId: "p1", departmentId: "d1", occurredAt: "2026-01-01" }).success).toBe(false);
+    expect(assignSchema.safeParse({ departmentId: "d1", occurredAt: "2026-01-01" }).success).toBe(true);
   });
   it("lower-cases emails and rejects invalid ones", () => {
     expect(personSchema.parse({ name: "Ana", email: "Ana@X.com" }).email).toBe("ana@x.com");

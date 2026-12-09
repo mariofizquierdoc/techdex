@@ -7,6 +7,8 @@ import { runAction, type ActionState } from "@/lib/action";
 import * as inventory from "@/lib/inventory";
 import {
   assignSchema,
+  attachSchema,
+  detachSchema,
   formToObject,
   itemSchema,
   moveSchema,
@@ -97,6 +99,30 @@ export async function moveItemAction(itemId: string, _prev: ActionState, formDat
     await inventory.moveItem(itemId, moveSchema.parse(formToObject(formData)), user.id);
   }, "Item moved");
   if (state.ok) revalidateItem(itemId);
+  return state;
+}
+
+export async function attachItemAction(itemId: string, _prev: ActionState, formData: FormData) {
+  let parentId = "";
+  const state = await runAction(async () => {
+    const user = await requireAdmin();
+    const input = attachSchema.parse(formToObject(formData));
+    parentId = input.parentId;
+    await inventory.attachItem(itemId, input, user.id);
+  }, "Item attached");
+  if (state.ok) {
+    revalidateItem(itemId);
+    revalidatePath(`/items/${parentId}`);
+  }
+  return state;
+}
+
+export async function detachItemAction(itemId: string, _prev: ActionState, formData: FormData) {
+  const state = await runAction(async () => {
+    const user = await requireAdmin();
+    await inventory.detachItem(itemId, detachSchema.parse(formToObject(formData)), user.id);
+  }, "Item detached");
+  if (state.ok) revalidatePath("/items", "layout");
   return state;
 }
 

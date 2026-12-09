@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { toDateInput } from "@/lib/format";
+import { locationLabel, locationWithBranch } from "@/lib/labels";
 import { createItemAction } from "../actions";
 import { ItemForm } from "../item-form";
 
@@ -12,7 +13,7 @@ export default async function NewItemPage() {
   if (user.role !== "ADMIN") redirect("/items");
   const [categories, locations] = await Promise.all([
     db.category.findMany({ orderBy: { name: "asc" } }),
-    db.location.findMany({ orderBy: { name: "asc" } }),
+    db.location.findMany({ ...locationWithBranch, orderBy: [{ branch: { name: "asc" } }, { name: "asc" }] }),
   ]);
 
   return (
@@ -21,7 +22,7 @@ export default async function NewItemPage() {
       <ItemForm
         action={createItemAction}
         categories={categories}
-        locations={locations}
+        locations={locations.map((l) => ({ id: l.id, name: locationLabel(l)! }))}
         defaults={{ purchasedAt: toDateInput(new Date()) }}
         cancelHref="/items"
       />

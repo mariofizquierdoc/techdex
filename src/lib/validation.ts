@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ITEM_STATUSES, ROLES } from "./labels";
+import { ITEM_STATUSES, OWNERSHIPS, ROLES } from "./labels";
 import { parseDateInput, toCents } from "./format";
 
 // Form inputs arrive as strings; empty strings mean "not provided".
@@ -69,7 +69,8 @@ const checkbox = z
   .transform((v) => v === "on" || v === "true");
 
 export const itemSchema = z.object({
-  assetTag: required("Asset tag", 50),
+  /** Empty means "generate from the category prefix". */
+  assetTag: optional(50),
   serialNumber: optional(100),
   categoryId: required("Category"),
   brand: optional(100),
@@ -83,16 +84,25 @@ export const itemSchema = z.object({
   warrantyExpiresAt: optionalDate,
   /** Initial location; only used when creating. Later moves go through events. */
   locationId: optional(),
+  ownership: z.enum(OWNERSHIPS).default("OWNED"),
 });
 export type ItemInput = z.infer<typeof itemSchema>;
 
-export const assignSchema = z.object({
-  personId: required("Person"),
-  jobTitle: optional(100),
-  locationId: optional(),
-  occurredAt: requiredDate("Date"),
-  notes: optional(1000),
-});
+export const assignSchema = z
+  .object({
+    personId: optional(),
+    departmentId: optional(),
+    jobTitle: optional(100),
+    locationId: optional(),
+    occurredAt: requiredDate("Date"),
+    notes: optional(1000),
+  })
+  .superRefine((v, ctx) => {
+    if (!v.personId === !v.departmentId) {
+      const message = v.personId ? "Choose a person or a department, not both" : "Choose a person or a department";
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: [v.personId ? "departmentId" : "personId"], message });
+    }
+  });
 export type AssignInput = z.infer<typeof assignSchema>;
 
 export const unassignSchema = z.object({
@@ -125,6 +135,19 @@ export const statusSchema = z.object({
 });
 export type StatusInput = z.infer<typeof statusSchema>;
 
+export const attachSchema = z.object({
+  parentId: required("Item"),
+  occurredAt: requiredDate("Date"),
+  notes: optional(1000),
+});
+export type AttachInput = z.infer<typeof attachSchema>;
+
+export const detachSchema = z.object({
+  occurredAt: requiredDate("Date"),
+  notes: optional(1000),
+});
+export type DetachInput = z.infer<typeof detachSchema>;
+
 export const noteSchema = z.object({
   occurredAt: requiredDate("Date"),
   notes: required("Note", 1000),
@@ -135,15 +158,26 @@ export type NoteInput = z.infer<typeof noteSchema>;
 export const personSchema = z.object({
   name: required("Name", 100),
   jobTitle: optional(100),
+  departmentId: optional(),
+  branchId: optional(),
   email: required("Email", 200).pipe(z.string().email("Enter a valid email")).transform((v) => v.toLowerCase()),
 });
 export type PersonInput = z.infer<typeof personSchema>;
 
 export const categorySchema = z.object({
   name: required("Name", 50),
+  prefix: required("Prefix", 5)
+    .transform((v) => v.toUpperCase())
+    .pipe(z.string().regex(/^[A-Z][A-Z0-9]{1,4}$/, "2–5 letters or digits, starting with a letter")),
 });
 
 export const locationSchema = z.object({
+  name: required("Name", 100),
+  branchId: required("Branch"),
+});
+
+/** Branches, departments, vendors: just a name. */
+export const namedSchema = z.object({
   name: required("Name", 100),
 });
 

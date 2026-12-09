@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 /** Relations every timeline query must include. */
 export const timelineInclude = {
   person: { select: { name: true } },
-  assignment: { select: { jobTitle: true } },
+  assignment: { select: { jobTitle: true, department: { select: { id: true, name: true } } } },
   location: { select: { name: true } },
   item: { select: { id: true, assetTag: true } },
   createdBy: { select: { name: true } },
@@ -21,6 +21,7 @@ export function toTimelineEvent(e: EventWithRelations, { withItem = false, linkP
     occurredAt: e.occurredAt,
     personId: linkPerson ? e.personId : null,
     personName: e.person?.name ?? null,
+    departmentName: e.assignment?.department?.name ?? null,
     jobTitle: e.assignment?.jobTitle ?? null,
     location: e.location?.name ?? null,
     notes: e.notes,

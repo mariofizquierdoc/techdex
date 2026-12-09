@@ -9,10 +9,14 @@ export const metadata = { title: "Locations" };
 export default async function LocationsPage() {
   const user = await requireUser();
   if (user.role !== "ADMIN") redirect("/");
-  const locations = await db.location.findMany({
-    orderBy: { name: "asc" },
-    include: { _count: { select: { items: true, assignments: true, events: true } } },
-  });
+  const [locations, branches] = await Promise.all([
+    db.location.findMany({
+      orderBy: [{ branch: { name: "asc" } }, { name: "asc" }],
+      include: { branch: true, _count: { select: { items: true, assignments: true, events: true } } },
+    }),
+    db.branch.findMany({ orderBy: { name: "asc" } }),
+  ]);
+  const branchOptions = branches.map((b) => ({ id: b.id, name: b.name }));
 
   return (
     <div className="mx-auto grid max-w-2xl gap-4">
@@ -21,12 +25,13 @@ export default async function LocationsPage() {
           <h1 className="text-2xl font-semibold tracking-tight">Locations</h1>
           <p className="text-sm text-muted-foreground">Offices, floors and storerooms where items can be.</p>
         </div>
-        <LocationDialog />
+        <LocationDialog branches={branchOptions} />
       </div>
       <div className="rounded-xl border bg-background">
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead>Branch</TableHead>
               <TableHead>Name</TableHead>
               <TableHead className="text-right">Items here</TableHead>
               <TableHead className="w-0" />
@@ -35,7 +40,7 @@ export default async function LocationsPage() {
           <TableBody>
             {locations.length === 0 && (
               <TableRow>
-                <TableCell colSpan={3} className="h-24 text-center text-muted-foreground">
+                <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
                   No locations yet.
                 </TableCell>
               </TableRow>
@@ -44,12 +49,13 @@ export default async function LocationsPage() {
               const used = l._count.items + l._count.assignments + l._count.events > 0;
               return (
                 <TableRow key={l.id}>
+                  <TableCell>{l.branch.name}</TableCell>
                   <TableCell className="font-medium">{l.name}</TableCell>
                   <TableCell className="text-right tabular-nums">{l._count.items}</TableCell>
                   <TableCell>
                     <div className="flex justify-end gap-1">
-                      <LocationDialog location={{ id: l.id, name: l.name }} />
-                      <DeleteLocationButton location={{ id: l.id, name: l.name }} disabled={used} />
+                      <LocationDialog location={{ id: l.id, name: l.name, branchId: l.branchId }} branches={branchOptions} />
+                      <DeleteLocationButton location={{ id: l.id, name: l.name, branchId: l.branchId }} disabled={used} />
                     </div>
                   </TableCell>
                 </TableRow>

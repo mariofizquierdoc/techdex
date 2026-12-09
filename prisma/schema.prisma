@@ -19,14 +19,23 @@ enum ItemStatus {
   RETIRED
 }
 
+enum Ownership {
+  OWNED
+  LEASED
+  OUTSOURCED
+}
+
 enum EventType {
   PURCHASED
+  IMPORTED
   ASSIGNED
   UNASSIGNED
   MOVED
   REPAIRED
   STATUS_CHANGED
   NOTE
+  ATTACHED
+  DETACHED
 }
 
 /// App login accounts.
@@ -42,30 +51,60 @@ model User {
 
 /// People items can be assigned to.
 model Person {
-  id          String       @id @default(cuid())
-  name        String
-  email       String       @unique
+  id           String       @id @default(cuid())
+  name         String
+  email        String       @unique
   /// Current job title; copied onto each Assignment at hand-over.
-  jobTitle    String?
-  active      Boolean      @default(true)
-  createdAt   DateTime     @default(now())
+  jobTitle     String?
+  departmentId String?
+  department   Department?  @relation(fields: [departmentId], references: [id])
+  branchId     String?
+  branch       Branch?      @relation(fields: [branchId], references: [id])
+  active       Boolean      @default(true)
+  createdAt    DateTime     @default(now())
+  assignments  Assignment[]
+  events       ItemEvent[]
+
+  @@index([departmentId])
+  @@index([branchId])
+}
+
+/// Company sites: Guayaquil (head office), Quito, Cuenca, Manta, Machala.
+model Branch {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  locations Location[]
+  people    Person[]
+}
+
+model Department {
+  id          String       @id @default(cuid())
+  name        String       @unique
+  people      Person[]
   assignments Assignment[]
-  events      ItemEvent[]
 }
 
 model Category {
-  id    String @id @default(cuid())
-  name  String @unique
-  items Item[]
+  id         String @id @default(cuid())
+  name       String @unique
+  /// Asset tag prefix, e.g. "LT" gives LT-0001.
+  prefix     String @unique
+  /// Last asset tag number issued for this category.
+  tagCounter Int    @default(0)
+  items      Item[]
 }
 
-/// Managed list of places: offices, floors, storerooms, "Remote".
+/// Places within a branch: floors, rooms, storerooms, "Remote".
 model Location {
   id          String       @id @default(cuid())
-  name        String       @unique
+  name        String
+  branchId    String
+  branch      Branch       @relation(fields: [branchId], references: [id])
   items       Item[]
   assignments Assignment[]
   events      ItemEvent[]
+
+  @@unique([branchId, name])
 }
 
 model Item {
@@ -90,6 +129,11 @@ model Item {
   /// Where the item physically is now, whether assigned or stored.
   locationId         String?
   location           Location?    @relation(fields: [locationId], references: [id])
+  ownership          Ownership    @default(OWNED)
+  /// Set on monitors, UPSs, etc. attached to a PC; they follow it when it is reassigned, returned or moved.
+  attachedToId       String?
+  attachedTo         Item?        @relation("Attachment", fields: [attachedToId], references: [id])
+  attached           Item[]       @relation("Attachment")
   createdAt          DateTime     @default(now())
   updatedAt          DateTime     @updatedAt
   assignments        Assignment[]
@@ -99,27 +143,31 @@ model Item {
   @@index([categoryId])
   @@index([locationId])
   @@index([warrantyExpiresAt])
+  @@index([attachedToId])
 }
 
-/// One row per holding period. endedAt = null is the current holder; at most one open row
-/// per item (enforced in src/lib/inventory.ts).
+/// One row per holding period, held by a person or a department (exactly one; enforced in
+/// src/lib/inventory.ts). endedAt = null is the current holder; at most one open row per item.
 model Assignment {
-  id         String      @id @default(cuid())
-  itemId     String
-  item       Item        @relation(fields: [itemId], references: [id], onDelete: Restrict)
-  personId   String
-  person     Person      @relation(fields: [personId], references: [id])
+  id           String      @id @default(cuid())
+  itemId       String
+  item         Item        @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  personId     String?
+  person       Person?     @relation(fields: [personId], references: [id])
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id])
   /// Copy of the person's job title at hand-over.
-  jobTitle   String?
-  locationId String?
-  location   Location?   @relation(fields: [locationId], references: [id])
-  startedAt  DateTime
-  endedAt    DateTime?
-  createdAt  DateTime    @default(now())
-  events     ItemEvent[]
+  jobTitle     String?
+  locationId   String?
+  location     Location?   @relation(fields: [locationId], references: [id])
+  startedAt    DateTime
+  endedAt      DateTime?
+  createdAt    DateTime    @default(now())
+  events       ItemEvent[]
 
   @@index([itemId, endedAt])
   @@index([personId, endedAt])
+  @@index([departmentId, endedAt])
 }
 
 /// Immutable history of everything that happened to an item.

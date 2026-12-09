@@ -24,6 +24,8 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const person = await db.person.findUnique({
     where: { id },
     include: {
+      department: true,
+      branch: true,
       assignments: {
         orderBy: { startedAt: "desc" },
         include: { item: { include: { category: true } }, location: true },
@@ -45,7 +47,9 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
           <h1 className="text-2xl font-semibold tracking-tight">{person.name}</h1>
           {!person.active && <Badge variant="outline">Inactive</Badge>}
         </div>
-        <p className="text-muted-foreground">{[person.jobTitle, person.email].filter(Boolean).join(" · ")}</p>
+        <p className="text-muted-foreground">
+          {[person.jobTitle, person.department?.name, person.branch?.name, person.email].filter(Boolean).join(" · ")}
+        </p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">

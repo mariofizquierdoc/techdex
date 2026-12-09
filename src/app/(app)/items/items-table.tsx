@@ -28,8 +28,13 @@ export type ItemRow = {
   category: string;
   brandModel: string;
   description: string;
-  assignee: string | null;
+  /** Person or department currently holding the item. */
+  holder: string | null;
+  holderIsDepartment: boolean;
+  /** Department, when the item is assigned to one. */
+  department: string | null;
   jobTitle: string | null;
+  branch: string | null;
   location: string | null;
   status: ItemStatus;
   condition: string | null;
@@ -79,13 +84,17 @@ const columns: ColumnDef<ItemRow>[] = [
     ),
   },
   {
-    accessorKey: "assignee",
-    header: ({ column }) => <SortHeader label="Assignee" onClick={() => column.toggleSorting()} />,
+    accessorKey: "holder",
+    header: ({ column }) => <SortHeader label="Holder" onClick={() => column.toggleSorting()} />,
     cell: ({ row }) =>
-      row.original.assignee ? (
+      row.original.holder ? (
         <div>
-          <div>{row.original.assignee}</div>
-          {row.original.jobTitle && <div className="text-xs text-muted-foreground">{row.original.jobTitle}</div>}
+          <div>{row.original.holder}</div>
+          {row.original.holderIsDepartment ? (
+            <div className="text-xs text-muted-foreground">Department</div>
+          ) : (
+            row.original.jobTitle && <div className="text-xs text-muted-foreground">{row.original.jobTitle}</div>
+          )}
         </div>
       ) : (
         <span className="text-muted-foreground">—</span>
@@ -127,22 +136,33 @@ const columns: ColumnDef<ItemRow>[] = [
 ];
 
 function toCsv(rows: ItemRow[]): string {
-  const header = ["Asset tag", "Serial", "Category", "Brand/model", "Description", "Assignee", "Job title", "Location", "Status", "Condition", "Specs", "Warranty until", "Last event"];
+  const header = ["Asset tag", "Serial", "Category", "Brand/model", "Description", "Holder", "Job title", "Location", "Status", "Condition", "Specs", "Warranty until", "Last event"];
   const esc = (v: string | null) => `"${(v ?? "").replaceAll('"', '""')}"`;
   const lines = rows.map((r) =>
-    [r.assetTag, r.serialNumber, r.category, r.brandModel, r.description, r.assignee, r.jobTitle, r.location, STATUS_LABEL[r.status], r.condition, r.specs, r.warrantyExpiresAt?.slice(0, 10) ?? null, r.lastEventAt?.slice(0, 10) ?? null]
+    [r.assetTag, r.serialNumber, r.category, r.brandModel, r.description, r.holder, r.jobTitle, r.location, STATUS_LABEL[r.status], r.condition, r.specs, r.warrantyExpiresAt?.slice(0, 10) ?? null, r.lastEventAt?.slice(0, 10) ?? null]
       .map(esc)
       .join(","),
   );
   return [header.map(esc).join(","), ...lines].join("\r\n");
 }
 
-export function ItemsTable({ rows, categories, locations }: { rows: ItemRow[]; categories: string[]; locations: string[] }) {
+export function ItemsTable({
+  rows,
+  categories,
+  branches,
+  departments,
+}: {
+  rows: ItemRow[];
+  categories: string[];
+  branches: string[];
+  departments: string[];
+}) {
   const router = useRouter();
   const [query, setQuery] = React.useState("");
   const [category, setCategory] = React.useState(ALL);
   const [status, setStatus] = React.useState(ALL);
-  const [location, setLocation] = React.useState(ALL);
+  const [branch, setBranch] = React.useState(ALL);
+  const [department, setDepartment] = React.useState(ALL);
   const [sorting, setSorting] = React.useState<SortingState>([]);
 
   const filtered = React.useMemo(() => {
@@ -150,12 +170,13 @@ export function ItemsTable({ rows, categories, locations }: { rows: ItemRow[]; c
     return rows.filter((r) => {
       if (category !== ALL && r.category !== category) return false;
       if (status !== ALL && r.status !== status) return false;
-      if (location !== ALL && r.location !== location) return false;
+      if (branch !== ALL && r.branch !== branch) return false;
+      if (department !== ALL && r.department !== department) return false;
       if (!q) return true;
-      return [r.assetTag, r.serialNumber, r.brandModel, r.description, r.assignee, r.jobTitle, r.location, r.condition, r.specs]
+      return [r.assetTag, r.serialNumber, r.brandModel, r.description, r.holder, r.jobTitle, r.location, r.condition, r.specs]
         .some((v) => v?.toLowerCase().includes(q));
     });
-  }, [rows, query, category, status, location]);
+  }, [rows, query, category, status, branch, department]);
 
   const table = useReactTable({
     data: filtered,
@@ -189,7 +210,8 @@ export function ItemsTable({ rows, categories, locations }: { rows: ItemRow[]; c
         </div>
         <FilterSelect value={category} onChange={setCategory} placeholder="All categories" options={categories.map((c) => [c, c])} />
         <FilterSelect value={status} onChange={setStatus} placeholder="All statuses" options={ITEM_STATUSES.map((s) => [s, STATUS_LABEL[s]])} />
-        <FilterSelect value={location} onChange={setLocation} placeholder="All locations" options={locations.map((l) => [l, l])} />
+        <FilterSelect value={branch} onChange={setBranch} placeholder="All branches" options={branches.map((b) => [b, b])} />
+        <FilterSelect value={department} onChange={setDepartment} placeholder="All departments" options={departments.map((d) => [d, d])} />
         <Button variant="outline" className="ml-auto" onClick={exportCsv} disabled={filtered.length === 0}>
           <DownloadIcon /> Export CSV
         </Button>

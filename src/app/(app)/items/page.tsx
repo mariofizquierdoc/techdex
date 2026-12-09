@@ -4,24 +4,26 @@ import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { specsText } from "@/lib/specs";
+import { locationLabel, locationWithBranch } from "@/lib/labels";
 import { ItemsTable, type ItemRow } from "./items-table";
 
 export const metadata = { title: "Items" };
 
 export default async function ItemsPage() {
   const user = await requireUser();
-  const [items, categories, locations] = await Promise.all([
+  const [items, categories, branches, departments] = await Promise.all([
     db.item.findMany({
       orderBy: { assetTag: "asc" },
       include: {
         category: true,
-        location: true,
-        assignments: { where: { endedAt: null }, include: { person: true } },
+        location: locationWithBranch,
+        assignments: { where: { endedAt: null }, include: { person: true, department: true } },
         events: { orderBy: { occurredAt: "desc" }, take: 1, select: { occurredAt: true, type: true } },
       },
     }),
     db.category.findMany({ orderBy: { name: "asc" } }),
-    db.location.findMany({ orderBy: { name: "asc" } }),
+    db.branch.findMany({ orderBy: { name: "asc" } }),
+    db.department.findMany({ orderBy: { name: "asc" } }),
   ]);
 
   const rows: ItemRow[] = items.map((i) => {
@@ -33,9 +35,12 @@ export default async function ItemsPage() {
       category: i.category.name,
       brandModel: [i.brand, i.model].filter(Boolean).join(" "),
       description: i.description,
-      assignee: current?.person.name ?? null,
+      holder: current?.person?.name ?? current?.department?.name ?? null,
+      holderIsDepartment: !!current?.department,
+      department: current?.department?.name ?? null,
       jobTitle: current?.jobTitle ?? null,
-      location: i.location?.name ?? null,
+      branch: i.location?.branch.name ?? null,
+      location: locationLabel(i.location),
       status: i.status,
       condition: i.condition,
       specs: specsText(i.specs),
@@ -60,7 +65,12 @@ export default async function ItemsPage() {
           </Button>
         )}
       </div>
-      <ItemsTable rows={rows} categories={categories.map((c) => c.name)} locations={locations.map((l) => l.name)} />
+      <ItemsTable
+        rows={rows}
+        categories={categories.map((c) => c.name)}
+        branches={branches.map((b) => b.name)}
+        departments={departments.map((d) => d.name)}
+      />
     </div>
   );
 }

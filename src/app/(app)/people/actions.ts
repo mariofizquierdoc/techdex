@@ -16,7 +16,13 @@ export async function savePersonAction(
     async () => {
       await requireAdmin();
       const parsed = personSchema.parse(formToObject(formData));
-      const data = { ...parsed, jobTitle: parsed.jobTitle ?? null };
+      // Empty optional fields clear the stored value.
+      const data = {
+        ...parsed,
+        jobTitle: parsed.jobTitle ?? null,
+        departmentId: parsed.departmentId ?? null,
+        branchId: parsed.branchId ?? null,
+      };
       if (personId) await db.person.update({ where: { id: personId }, data });
       else await db.person.create({ data });
     },

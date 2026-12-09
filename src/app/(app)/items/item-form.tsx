@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Field, FormError, SubmitButton, useFormAction } from "@/components/form";
 import type { ActionState } from "@/lib/action";
+import { OWNERSHIPS, OWNERSHIP_LABEL } from "@/lib/labels";
 import { SpecsEditor } from "./specs-editor";
 
 export type ItemFormValues = {
@@ -24,6 +25,7 @@ export type ItemFormValues = {
   invoiceNumber: string;
   warrantyExpiresAt: string;
   locationId: string;
+  ownership: string;
 };
 
 export function ItemForm({
@@ -48,8 +50,13 @@ export function ItemForm({
     <Card>
       <form onSubmit={onSubmit}>
         <CardContent className="grid gap-4 sm:grid-cols-2">
-          <Field label="Asset tag *" htmlFor="assetTag" error={err.assetTag} hint="Your internal ID, e.g. LT-0042">
-            <Input id="assetTag" name="assetTag" defaultValue={defaults?.assetTag} required />
+          <Field
+            label={isEdit ? "Asset tag *" : "Asset tag"}
+            htmlFor="assetTag"
+            error={err.assetTag}
+            hint={isEdit ? "Your internal ID, e.g. LT-0042" : "Leave empty to generate one from the category, e.g. LT-0042"}
+          >
+            <Input id="assetTag" name="assetTag" defaultValue={defaults?.assetTag} required={isEdit} placeholder={isEdit ? undefined : "Automatic"} />
           </Field>
           <Field label="Serial number" htmlFor="serialNumber" error={err.serialNumber}>
             <Input id="serialNumber" name="serialNumber" defaultValue={defaults?.serialNumber} />
@@ -93,6 +100,20 @@ export function ItemForm({
           </Field>
           <Field label="Purchase date" htmlFor="purchasedAt" error={err.purchasedAt}>
             <Input id="purchasedAt" name="purchasedAt" type="date" defaultValue={defaults?.purchasedAt} />
+          </Field>
+          <Field label="Ownership" htmlFor="ownership" error={err.ownership} hint="Leased or outsourced, e.g. contract printers">
+            <Select name="ownership" defaultValue={defaults?.ownership ?? "OWNED"}>
+              <SelectTrigger id="ownership" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {OWNERSHIPS.map((o) => (
+                  <SelectItem key={o} value={o}>
+                    {OWNERSHIP_LABEL[o]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </Field>
           <Field label="Invoice / PO number" htmlFor="invoiceNumber" error={err.invoiceNumber}>
             <Input id="invoiceNumber" name="invoiceNumber" defaultValue={defaults?.invoiceNumber} placeholder="INV-2026-0142" />

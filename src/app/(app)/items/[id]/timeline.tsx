@@ -2,10 +2,13 @@ import Link from "next/link";
 import type { EventType, ItemStatus } from "@prisma/client";
 import {
   ArrowRightLeftIcon,
+  FileInputIcon,
+  LinkIcon,
   MapPinIcon,
   ShoppingCartIcon,
   StickyNoteIcon,
   UndoIcon,
+  UnlinkIcon,
   UserCheckIcon,
   WrenchIcon,
   type LucideIcon,
@@ -20,6 +23,8 @@ export type TimelineEvent = {
   occurredAt: Date;
   personId: string | null;
   personName: string | null;
+  /** Set when the assignment was to a department rather than a person. */
+  departmentName: string | null;
   /** Job title of the holding period this event belongs to. */
   jobTitle: string | null;
   /** Location after the event. */
@@ -35,26 +40,34 @@ export type TimelineEvent = {
 
 const ICON: Record<EventType, LucideIcon> = {
   PURCHASED: ShoppingCartIcon,
+  IMPORTED: FileInputIcon,
   ASSIGNED: UserCheckIcon,
   UNASSIGNED: UndoIcon,
   MOVED: MapPinIcon,
   REPAIRED: WrenchIcon,
   STATUS_CHANGED: ArrowRightLeftIcon,
   NOTE: StickyNoteIcon,
+  ATTACHED: LinkIcon,
+  DETACHED: UnlinkIcon,
 };
 
 const TONE: Record<EventType, string> = {
   PURCHASED: "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300",
+  IMPORTED: "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300",
   ASSIGNED: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
   UNASSIGNED: "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300",
   MOVED: "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300",
   REPAIRED: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
   STATUS_CHANGED: "bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
   NOTE: "bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
+  ATTACHED: "bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
+  DETACHED: "bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
 };
 
 function headline(e: TimelineEvent) {
-  const person = !e.personName ? null : e.personId ? (
+  const person = e.departmentName ? (
+    <span className="font-medium">{e.departmentName}</span>
+  ) : !e.personName ? null : e.personId ? (
     <Link href={`/people/${e.personId}`} className="font-medium hover:underline">
       {e.personName}
     </Link>

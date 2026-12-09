@@ -22,18 +22,54 @@ async function main() {
     create: { email: viewerEmail, name: "Viewer", role: "VIEWER", passwordHash: await bcrypt.hash(viewerPassword, 10) },
   });
 
-  const categoryNames = ["Laptop", "Desktop", "Monitor", "Phone", "Tablet", "Peripheral", "Networking", "Other"];
+  // Category name → asset tag prefix.
+  const categoryPrefixes: [string, string][] = [
+    ["Laptop", "LT"],
+    ["Desktop", "DT"],
+    ["Monitor", "MN"],
+    ["UPS / Regulator", "UP"],
+    ["Printer", "PR"],
+    ["Scanner", "SC"],
+    ["Phone", "PH"],
+    ["Tablet", "TB"],
+    ["Networking", "NW"],
+    ["CCTV / Security", "CC"],
+    ["Biometric", "BI"],
+    ["Peripheral", "PE"],
+    ["Other", "OT"],
+  ];
   const categories: Record<string, string> = {};
-  for (const name of categoryNames) {
-    const c = await db.category.upsert({ where: { name }, update: {}, create: { name } });
+  for (const [name, prefix] of categoryPrefixes) {
+    const c = await db.category.upsert({ where: { name }, update: {}, create: { name, prefix } });
     categories[name] = c.id;
   }
 
-  const locationNames = ["HQ, floor 1", "HQ, floor 2", "Remote", "Storeroom"];
+  const branches: Record<string, string> = {};
+  for (const name of ["Guayaquil", "Quito", "Cuenca", "Manta", "Machala"]) {
+    branches[name] = (await db.branch.upsert({ where: { name }, update: {}, create: { name } })).id;
+  }
+
+  const locationsByBranch: [string, string][] = [
+    ["Guayaquil", "HQ, floor 1"],
+    ["Guayaquil", "HQ, floor 2"],
+    ["Guayaquil", "Remote"],
+    ["Guayaquil", "Storeroom"],
+    ["Quito", "Office"],
+  ];
   const loc: Record<string, string> = {};
-  for (const name of locationNames) {
-    const l = await db.location.upsert({ where: { name }, update: {}, create: { name } });
+  for (const [branch, name] of locationsByBranch) {
+    const branchId = branches[branch];
+    const l = await db.location.upsert({
+      where: { branchId_name: { branchId, name } },
+      update: {},
+      create: { name, branchId },
+    });
     loc[name] = l.id;
+  }
+
+  const departments: Record<string, string> = {};
+  for (const name of ["Sistemas", "Contabilidad", "Comercial", "Caja"]) {
+    departments[name] = (await db.department.upsert({ where: { name }, update: {}, create: { name } })).id;
   }
 
   // Sample data only on an empty inventory, so re-running the seed is safe.
@@ -43,9 +79,15 @@ async function main() {
   }
 
   const [ana, ben, carla] = await Promise.all([
-    db.person.create({ data: { name: "Ana Torres", email: "ana.torres@example.com", jobTitle: "Designer" } }),
-    db.person.create({ data: { name: "Ben Okafor", email: "ben.okafor@example.com", jobTitle: "Backend Developer" } }),
-    db.person.create({ data: { name: "Carla Nguyen", email: "carla.nguyen@example.com", jobTitle: "Accountant" } }),
+    db.person.create({
+      data: { name: "Ana Torres", email: "ana.torres@example.com", jobTitle: "Designer", departmentId: departments.Comercial, branchId: branches.Guayaquil },
+    }),
+    db.person.create({
+      data: { name: "Ben Okafor", email: "ben.okafor@example.com", jobTitle: "Backend Developer", departmentId: departments.Sistemas, branchId: branches.Guayaquil },
+    }),
+    db.person.create({
+      data: { name: "Carla Nguyen", email: "carla.nguyen@example.com", jobTitle: "Accountant", departmentId: departments.Contabilidad, branchId: branches.Quito },
+    }),
   ]);
   const by = { createdById: admin.id };
 
@@ -139,7 +181,7 @@ async function main() {
 
   await db.item.create({
     data: {
-      assetTag: "PR-0001",
+      assetTag: "PE-0001",
       categoryId: categories.Peripheral,
       brand: "Logitech",
       model: "MX Keys",
@@ -155,7 +197,56 @@ async function main() {
     },
   });
 
-  console.log(`Seeded users (${adminEmail}, ${viewerEmail}), categories, 4 locations, 3 people and 4 items.`);
+  // Shared desktop held by a department, with its monitor attached.
+  const desktop = await db.item.create({
+    data: {
+      assetTag: "DT-0001",
+      categoryId: categories.Desktop,
+      brand: "Lenovo",
+      model: "ThinkCentre M920s",
+      description: "Cashier desktop",
+      specs: { CPU: "Intel Core i5-8500", RAM: "16 GB", Storage: "480 GB SSD", AnyDesk: "123456789" },
+      condition: "Good",
+      status: "IN_USE",
+      locationId: loc["HQ, floor 1"],
+    },
+  });
+  const deskMonitor = await db.item.create({
+    data: {
+      assetTag: "MN-0002",
+      categoryId: categories.Monitor,
+      brand: "LG",
+      model: "20MK400H",
+      description: "20\" monitor",
+      status: "IN_USE",
+      locationId: loc["HQ, floor 1"],
+      attachedToId: desktop.id,
+    },
+  });
+  for (const item of [desktop, deskMonitor]) {
+    const a = await db.assignment.create({
+      data: { itemId: item.id, departmentId: departments.Caja, locationId: loc["HQ, floor 1"], startedAt: day("2025-07-01") },
+    });
+    await db.itemEvent.createMany({
+      data: [
+        { itemId: item.id, type: "PURCHASED", occurredAt: day("2025-06-20"), toStatus: "IN_STORAGE", ...by },
+        { itemId: item.id, type: "ASSIGNED", occurredAt: day("2025-07-01"), assignmentId: a.id, locationId: loc["HQ, floor 1"], fromStatus: "IN_STORAGE", toStatus: "IN_USE", ...by },
+      ],
+    });
+  }
+  await db.itemEvent.createMany({
+    data: [
+      { itemId: deskMonitor.id, type: "ATTACHED", occurredAt: day("2025-07-01"), notes: "Attached to DT-0001", ...by },
+      { itemId: desktop.id, type: "ATTACHED", occurredAt: day("2025-07-01"), notes: "MN-0002 attached", ...by },
+    ],
+  });
+
+  // Keep auto-generated tags after the hand-written sample ones.
+  for (const [name, used] of [["Laptop", 1], ["Monitor", 2], ["Phone", 1], ["Peripheral", 1], ["Desktop", 1]] as const) {
+    await db.category.update({ where: { id: categories[name] }, data: { tagCounter: used } });
+  }
+
+  console.log(`Seeded users (${adminEmail}, ${viewerEmail}), categories, branches, locations, departments, 3 people and 6 items.`);
 }
 
 main()
