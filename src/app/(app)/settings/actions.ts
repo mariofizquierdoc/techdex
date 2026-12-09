@@ -6,9 +6,10 @@ import { z } from "zod";
 import { AuthzError, requireAdmin } from "@/lib/authz";
 import { runAction, type ActionState } from "@/lib/action";
 import { db } from "@/lib/db";
-import { DomainError, deleteCategory } from "@/lib/inventory";
+import { DomainError, deleteBranch, deleteCategory, deleteDepartment, deleteLocation } from "@/lib/inventory";
 import { ROLES } from "@/lib/labels";
-import { categorySchema, formToObject, passwordSchema, userSchema } from "@/lib/validation";
+import { deleteVendor } from "@/lib/services";
+import { categorySchema, formToObject, locationSchema, namedSchema, passwordSchema, userSchema } from "@/lib/validation";
 
 // ---------- Categories ----------
 
@@ -22,7 +23,7 @@ export async function saveCategoryAction(
     const data = categorySchema.parse(formToObject(formData));
     if (categoryId) await db.category.update({ where: { id: categoryId }, data });
     else await db.category.create({ data });
-  }, categoryId ? "Category renamed" : "Category added");
+  }, categoryId ? "Category updated" : "Category added");
   if (state.ok) revalidatePath("/", "layout");
   return state;
 }
@@ -32,6 +33,96 @@ export async function deleteCategoryAction(categoryId: string): Promise<ActionSt
     await requireAdmin();
     await deleteCategory(categoryId);
   }, "Category deleted");
+  if (state.ok) revalidatePath("/", "layout");
+  return state;
+}
+
+// ---------- Locations ----------
+
+export async function saveLocationAction(
+  locationId: string | null,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const state = await runAction(async () => {
+    await requireAdmin();
+    const data = locationSchema.parse(formToObject(formData));
+    if (locationId) await db.location.update({ where: { id: locationId }, data });
+    else await db.location.create({ data });
+  }, locationId ? "Location updated" : "Location added");
+  if (state.ok) revalidatePath("/", "layout");
+  return state;
+}
+
+export async function deleteLocationAction(locationId: string): Promise<ActionState> {
+  const state = await runAction(async () => {
+    await requireAdmin();
+    await deleteLocation(locationId);
+  }, "Location deleted");
+  if (state.ok) revalidatePath("/", "layout");
+  return state;
+}
+
+// ---------- Branches & departments ----------
+
+export async function saveBranchAction(branchId: string | null, _prev: ActionState, formData: FormData): Promise<ActionState> {
+  const state = await runAction(async () => {
+    await requireAdmin();
+    const data = namedSchema.parse(formToObject(formData));
+    if (branchId) await db.branch.update({ where: { id: branchId }, data });
+    else await db.branch.create({ data });
+  }, branchId ? "Branch renamed" : "Branch added");
+  if (state.ok) revalidatePath("/", "layout");
+  return state;
+}
+
+export async function deleteBranchAction(branchId: string): Promise<ActionState> {
+  const state = await runAction(async () => {
+    await requireAdmin();
+    await deleteBranch(branchId);
+  }, "Branch deleted");
+  if (state.ok) revalidatePath("/", "layout");
+  return state;
+}
+
+export async function saveDepartmentAction(departmentId: string | null, _prev: ActionState, formData: FormData): Promise<ActionState> {
+  const state = await runAction(async () => {
+    await requireAdmin();
+    const data = namedSchema.parse(formToObject(formData));
+    if (departmentId) await db.department.update({ where: { id: departmentId }, data });
+    else await db.department.create({ data });
+  }, departmentId ? "Department renamed" : "Department added");
+  if (state.ok) revalidatePath("/", "layout");
+  return state;
+}
+
+export async function deleteDepartmentAction(departmentId: string): Promise<ActionState> {
+  const state = await runAction(async () => {
+    await requireAdmin();
+    await deleteDepartment(departmentId);
+  }, "Department deleted");
+  if (state.ok) revalidatePath("/", "layout");
+  return state;
+}
+
+// ---------- Vendors ----------
+
+export async function saveVendorAction(vendorId: string | null, _prev: ActionState, formData: FormData): Promise<ActionState> {
+  const state = await runAction(async () => {
+    await requireAdmin();
+    const data = namedSchema.parse(formToObject(formData));
+    if (vendorId) await db.vendor.update({ where: { id: vendorId }, data });
+    else await db.vendor.create({ data });
+  }, vendorId ? "Vendor renamed" : "Vendor added");
+  if (state.ok) revalidatePath("/", "layout");
+  return state;
+}
+
+export async function deleteVendorAction(vendorId: string): Promise<ActionState> {
+  const state = await runAction(async () => {
+    await requireAdmin();
+    await deleteVendor(vendorId);
+  }, "Vendor deleted");
   if (state.ok) revalidatePath("/", "layout");
   return state;
 }

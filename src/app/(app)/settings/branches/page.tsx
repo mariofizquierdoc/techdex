@@ -1,0 +1,37 @@
+import { redirect } from "next/navigation";
+import { NamedList } from "@/components/named-list";
+import { requireUser } from "@/lib/authz";
+import { db } from "@/lib/db";
+import { deleteBranchAction, saveBranchAction } from "../actions";
+
+export const metadata = { title: "Branches" };
+
+export default async function BranchesPage() {
+  const user = await requireUser();
+  if (user.role !== "ADMIN") redirect("/");
+  const branches = await db.branch.findMany({
+    orderBy: { name: "asc" },
+    include: { _count: { select: { locations: true, people: true } } },
+  });
+
+  return (
+    <div className="mx-auto grid max-w-2xl gap-4">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Branches</h1>
+        <p className="text-sm text-muted-foreground">Company sites. Each location belongs to a branch.</p>
+      </div>
+      <NamedList
+        noun="branch"
+        countLabel="Locations"
+        rows={branches.map((b) => ({
+          id: b.id,
+          name: b.name,
+          count: b._count.locations,
+          inUse: b._count.locations + b._count.people > 0,
+        }))}
+        saveAction={saveBranchAction}
+        deleteAction={deleteBranchAction}
+      />
+    </div>
+  );
+}

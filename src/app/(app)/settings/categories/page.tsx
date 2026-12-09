@@ -25,6 +25,7 @@ export default async function CategoriesPage() {
           <TableHeader>
             <TableRow>
               <TableHead>Name</TableHead>
+              <TableHead>Prefix</TableHead>
               <TableHead className="text-right">Items</TableHead>
               <TableHead className="w-0" />
             </TableRow>
@@ -33,11 +34,12 @@ export default async function CategoriesPage() {
             {categories.map((c) => (
               <TableRow key={c.id}>
                 <TableCell className="font-medium">{c.name}</TableCell>
+                <TableCell className="font-mono">{c.prefix}</TableCell>
                 <TableCell className="text-right tabular-nums">{c._count.items}</TableCell>
                 <TableCell>
                   <div className="flex justify-end gap-1">
-                    <CategoryDialog category={{ id: c.id, name: c.name }} />
-                    <DeleteCategoryButton category={{ id: c.id, name: c.name }} disabled={c._count.items > 0} />
+                    <CategoryDialog category={{ id: c.id, name: c.name, prefix: c.prefix }} />
+                    <DeleteCategoryButton category={{ id: c.id, name: c.name, prefix: c.prefix }} disabled={c._count.items > 0} />
                   </div>
                 </TableCell>
               </TableRow>

@@ -12,6 +12,8 @@
     "db:reset": "prisma migrate reset",
     "db:studio": "prisma studio",
     "test": "vitest run",
+    "import:extract": "tsx scripts/import/extract.ts",
+    "import:load": "tsx scripts/import/load.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {
@@ -44,6 +46,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "15.5.29",
+    "exceljs": "^4.4.0",
     "prisma": "^6.19.3",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",

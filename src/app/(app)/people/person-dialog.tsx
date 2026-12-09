@@ -6,9 +6,20 @@ import { ConfirmAction } from "@/components/confirm-button";
 import { Field } from "@/components/form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { OptionalSelect } from "@/components/optional-select";
 import { savePersonAction, setPersonActiveAction } from "./actions";
 
-export function PersonDialog({ person }: { person?: { id: string; name: string; email: string } }) {
+type Option = { id: string; name: string };
+type PersonRef = {
+  id: string;
+  name: string;
+  email: string;
+  jobTitle: string | null;
+  departmentId: string | null;
+  branchId: string | null;
+};
+
+export function PersonDialog({ person, departments, branches }: { person?: PersonRef; departments: Option[]; branches: Option[] }) {
   return (
     <ActionDialog
       title={person ? "Edit person" : "Add person"}
@@ -34,6 +45,17 @@ export function PersonDialog({ person }: { person?: { id: string; name: string; 
           <Field label="Email *" htmlFor="email" error={s.fieldErrors?.email}>
             <Input id="email" name="email" type="email" defaultValue={person?.email} required />
           </Field>
+          <Field label="Job title" htmlFor="jobTitle" error={s.fieldErrors?.jobTitle} hint="Copied onto each new assignment">
+            <Input id="jobTitle" name="jobTitle" defaultValue={person?.jobTitle ?? ""} placeholder="Designer" />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Department" htmlFor="departmentId" error={s.fieldErrors?.departmentId}>
+              <OptionalSelect id="departmentId" name="departmentId" options={departments} defaultValue={person?.departmentId} />
+            </Field>
+            <Field label="Branch" htmlFor="branchId" error={s.fieldErrors?.branchId}>
+              <OptionalSelect id="branchId" name="branchId" options={branches} defaultValue={person?.branchId} />
+            </Field>
+          </div>
         </>
       )}
     </ActionDialog>

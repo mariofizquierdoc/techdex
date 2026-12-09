@@ -1,0 +1,29 @@
+import { redirect } from "next/navigation";
+import { NamedList } from "@/components/named-list";
+import { requireUser } from "@/lib/authz";
+import { db } from "@/lib/db";
+import { deleteVendorAction, saveVendorAction } from "../actions";
+
+export const metadata = { title: "Vendors" };
+
+export default async function VendorsPage() {
+  const user = await requireUser();
+  if (user.role !== "ADMIN") redirect("/");
+  const vendors = await db.vendor.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { services: true } } } });
+
+  return (
+    <div className="mx-auto grid max-w-2xl gap-4">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Vendors</h1>
+        <p className="text-sm text-muted-foreground">Carriers and providers: Claro, Movistar, CNT, hosting, certificate issuers…</p>
+      </div>
+      <NamedList
+        noun="vendor"
+        countLabel="Services"
+        rows={vendors.map((v) => ({ id: v.id, name: v.name, count: v._count.services, inUse: v._count.services > 0 }))}
+        saveAction={saveVendorAction}
+        deleteAction={deleteVendorAction}
+      />
+    </div>
+  );
+}
