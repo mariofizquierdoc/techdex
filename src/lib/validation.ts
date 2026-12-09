@@ -2,9 +2,28 @@ import { z } from "zod";
 import { ITEM_STATUSES, OWNERSHIPS, ROLES, SERVICE_STATUSES, SERVICE_TYPES } from "./labels";
 import { parseDateInput, toCents } from "./format";
 
-// Form inputs arrive as strings; empty strings mean "not provided".
-const required = (label: string, max = 200) =>
-  z.string({ required_error: `${label} is required` }).trim().min(1, `${label} is required`).max(max);
+/** Spanish messages for zod's built-in checks (lengths, types, enums, emails). */
+z.setErrorMap((issue, ctx) => {
+  switch (issue.code) {
+    case z.ZodIssueCode.too_big:
+      return { message: issue.type === "string" ? `Máximo ${issue.maximum} caracteres` : `Debe ser como máximo ${issue.maximum}` };
+    case z.ZodIssueCode.too_small:
+      return { message: issue.type === "string" ? `Mínimo ${issue.minimum} caracteres` : `Debe ser como mínimo ${issue.minimum}` };
+    case z.ZodIssueCode.invalid_type:
+      return { message: issue.received === "undefined" ? "Este campo es obligatorio" : "Valor no válido" };
+    case z.ZodIssueCode.invalid_enum_value:
+      return { message: "Elija una opción" };
+    case z.ZodIssueCode.invalid_string:
+      return { message: issue.validation === "email" ? "Ingrese un correo válido" : "Formato no válido" };
+    default:
+      return { message: ctx.defaultError === "Required" ? "Este campo es obligatorio" : "Valor no válido" };
+  }
+});
+
+const REQUIRED = "Este campo es obligatorio";
+
+// Form inputs arrive as strings; empty strings mean "not provided". The label documents the field.
+const required = (_label: string, max = 200) => z.string({ required_error: REQUIRED }).trim().min(1, REQUIRED).max(max);
 
 const optional = (max = 200) =>
   z
@@ -14,12 +33,13 @@ const optional = (max = 200) =>
     .optional()
     .transform((v) => (v ? v : undefined));
 
-const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid date");
+const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Ingrese una fecha válida");
 
-const requiredDate = (label: string) =>
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const requiredDate = (_label: string) =>
   z
-    .string({ required_error: `${label} is required` })
-    .min(1, `${label} is required`)
+    .string({ required_error: REQUIRED })
+    .min(1, REQUIRED)
     .pipe(dateString)
     .transform(parseDateInput);
 
@@ -33,7 +53,7 @@ const optionalDate = z
 const money = z
   .string()
   .optional()
-  .refine((v) => !v || /^\d+([.,]\d{1,2})?$/.test(v.trim()), "Enter an amount like 1299.99")
+  .refine((v) => !v || /^\d+([.,]\d{1,2})?$/.test(v.trim()), "Ingrese un monto como 1299.99")
   .transform((v) => toCents(v));
 
 export const MAX_SPECS = 30;
@@ -47,14 +67,14 @@ const specs = z
     try {
       return JSON.parse(v) as unknown;
     } catch {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Specs are malformed" });
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Las especificaciones no son válidas" });
       return z.NEVER;
     }
   })
   .pipe(
     z
-      .record(z.string().trim().min(1, "Spec names can't be empty").max(100), z.string().trim().max(200))
-      .refine((r) => Object.keys(r).length <= MAX_SPECS, `At most ${MAX_SPECS} specs`)
+      .record(z.string().trim().min(1, "El nombre no puede estar vacío").max(100), z.string().trim().max(200))
+      .refine((r) => Object.keys(r).length <= MAX_SPECS, `Máximo ${MAX_SPECS} especificaciones`)
       .optional(),
   )
   .transform((r) => {
@@ -109,14 +129,14 @@ export const assignSchema = z
   })
   .superRefine((v, ctx) => {
     if (!v.personId === !v.departmentId) {
-      const message = v.personId ? "Choose a person or a department, not both" : "Choose a person or a department";
+      const message = v.personId ? "Elija una persona o un departamento, no ambos" : "Elija una persona o un departamento";
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: [v.personId ? "departmentId" : "personId"], message });
     }
   });
 export type AssignInput = z.infer<typeof assignSchema>;
 
 export const unassignSchema = z.object({
-  toStatus: z.enum(["IN_STORAGE", "IN_REPAIR", "RETIRED"], { message: "Choose where the item goes" }),
+  toStatus: z.enum(["IN_STORAGE", "IN_REPAIR", "RETIRED"], { message: "Elija a dónde va el equipo" }),
   locationId: optional(),
   occurredAt: requiredDate("Date"),
   notes: optional(1000),
@@ -139,7 +159,7 @@ export const moveSchema = z.object({
 export type MoveInput = z.infer<typeof moveSchema>;
 
 export const statusSchema = z.object({
-  toStatus: z.enum(ITEM_STATUSES, { message: "Choose a status" }),
+  toStatus: z.enum(ITEM_STATUSES, { message: "Elija un estado" }),
   occurredAt: requiredDate("Date"),
   notes: optional(1000),
 });
@@ -170,7 +190,7 @@ export const personSchema = z.object({
   jobTitle: optional(100),
   departmentId: optional(),
   branchId: optional(),
-  email: required("Email", 200).pipe(z.string().email("Enter a valid email")).transform((v) => v.toLowerCase()),
+  email: required("Email", 200).pipe(z.string().email("Ingrese un correo válido")).transform((v) => v.toLowerCase()),
 });
 export type PersonInput = z.infer<typeof personSchema>;
 
@@ -178,7 +198,7 @@ export const categorySchema = z.object({
   name: required("Name", 50),
   prefix: required("Prefix", 5)
     .transform((v) => v.toUpperCase())
-    .pipe(z.string().regex(/^[A-Z][A-Z0-9]{1,4}$/, "2–5 letters or digits, starting with a letter")),
+    .pipe(z.string().regex(/^[A-Z][A-Z0-9]{1,4}$/, "2 a 5 letras o dígitos, empezando por una letra")),
 });
 
 export const locationSchema = z.object({
@@ -195,13 +215,13 @@ const serviceHolder = {
 };
 const oneHolderAtMost = (v: { personId?: string; departmentId?: string }, ctx: z.RefinementCtx) => {
   if (v.personId && v.departmentId) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["departmentId"], message: "Choose a person or a department, not both" });
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["departmentId"], message: "Elija una persona o un departamento, no ambos" });
   }
 };
 
 /** Descriptive fields, editable at any time. */
 const serviceFields = {
-  type: z.enum(SERVICE_TYPES, { message: "Choose a type" }),
+  type: z.enum(SERVICE_TYPES, { message: "Elija un tipo" }),
   name: required("Name", 200),
   identifier: optional(200),
   vendorId: optional(),
@@ -248,7 +268,7 @@ export const serviceRenewSchema = z.object({
 export type ServiceRenewInput = z.infer<typeof serviceRenewSchema>;
 
 export const serviceStatusSchema = z.object({
-  toStatus: z.enum(SERVICE_STATUSES, { message: "Choose a status" }),
+  toStatus: z.enum(SERVICE_STATUSES, { message: "Elija un estado" }),
   occurredAt: requiredDate("Date"),
   notes: optional(1000),
 });
@@ -265,11 +285,11 @@ export const namedSchema = z.object({
   name: required("Name", 100),
 });
 
-const password = z.string().min(8, "Password must be at least 8 characters").max(200);
+const password = z.string().min(8, "La contraseña debe tener al menos 8 caracteres").max(200);
 
 export const userSchema = z.object({
   name: required("Name", 100),
-  email: required("Email", 200).pipe(z.string().email("Enter a valid email")).transform((v) => v.toLowerCase()),
+  email: required("Email", 200).pipe(z.string().email("Ingrese un correo válido")).transform((v) => v.toLowerCase()),
   role: z.enum(ROLES),
   password,
 });

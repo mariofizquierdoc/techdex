@@ -59,7 +59,7 @@ function SortHeader({ label, onClick }: { label: string; onClick: () => void }) 
 const columns: ColumnDef<ItemRow>[] = [
   {
     accessorKey: "assetTag",
-    header: ({ column }) => <SortHeader label="Asset tag" onClick={() => column.toggleSorting()} />,
+    header: ({ column }) => <SortHeader label="Código" onClick={() => column.toggleSorting()} />,
     cell: ({ row }) => (
       <Link href={`/items/${row.original.id}`} className="font-mono font-medium hover:underline">
         {row.original.assetTag}
@@ -68,12 +68,12 @@ const columns: ColumnDef<ItemRow>[] = [
   },
   {
     accessorKey: "category",
-    header: ({ column }) => <SortHeader label="Category" onClick={() => column.toggleSorting()} />,
+    header: ({ column }) => <SortHeader label="Categoría" onClick={() => column.toggleSorting()} />,
   },
   {
     id: "item",
     accessorFn: (r) => `${r.brandModel} ${r.description}`,
-    header: ({ column }) => <SortHeader label="Item" onClick={() => column.toggleSorting()} />,
+    header: ({ column }) => <SortHeader label="Equipo" onClick={() => column.toggleSorting()} />,
     cell: ({ row }) => (
       <div className="max-w-64">
         <div className="truncate font-medium">{row.original.brandModel || row.original.description}</div>
@@ -85,13 +85,13 @@ const columns: ColumnDef<ItemRow>[] = [
   },
   {
     accessorKey: "holder",
-    header: ({ column }) => <SortHeader label="Holder" onClick={() => column.toggleSorting()} />,
+    header: ({ column }) => <SortHeader label="Responsable" onClick={() => column.toggleSorting()} />,
     cell: ({ row }) =>
       row.original.holder ? (
         <div>
           <div>{row.original.holder}</div>
           {row.original.holderIsDepartment ? (
-            <div className="text-xs text-muted-foreground">Department</div>
+            <div className="text-xs text-muted-foreground">Departamento</div>
           ) : (
             row.original.jobTitle && <div className="text-xs text-muted-foreground">{row.original.jobTitle}</div>
           )}
@@ -102,17 +102,17 @@ const columns: ColumnDef<ItemRow>[] = [
   },
   {
     accessorKey: "location",
-    header: ({ column }) => <SortHeader label="Location" onClick={() => column.toggleSorting()} />,
+    header: ({ column }) => <SortHeader label="Ubicación" onClick={() => column.toggleSorting()} />,
     cell: ({ getValue }) => (getValue() as string | null) ?? <span className="text-muted-foreground">—</span>,
   },
   {
     accessorKey: "status",
-    header: ({ column }) => <SortHeader label="Status" onClick={() => column.toggleSorting()} />,
+    header: ({ column }) => <SortHeader label="Estado" onClick={() => column.toggleSorting()} />,
     cell: ({ row }) => <StatusBadge status={row.original.status} />,
   },
   {
     accessorKey: "condition",
-    header: "Condition",
+    header: "Condición",
     enableSorting: false,
     cell: ({ getValue }) => (
       <div className="max-w-56 truncate text-muted-foreground" title={(getValue() as string) ?? ""}>
@@ -122,7 +122,7 @@ const columns: ColumnDef<ItemRow>[] = [
   },
   {
     accessorKey: "lastEventAt",
-    header: ({ column }) => <SortHeader label="Last event" onClick={() => column.toggleSorting()} />,
+    header: ({ column }) => <SortHeader label="Último evento" onClick={() => column.toggleSorting()} />,
     cell: ({ row }) =>
       row.original.lastEventAt ? (
         <div className="whitespace-nowrap">
@@ -136,7 +136,7 @@ const columns: ColumnDef<ItemRow>[] = [
 ];
 
 function toCsv(rows: ItemRow[]): string {
-  const header = ["Asset tag", "Serial", "Category", "Brand/model", "Description", "Holder", "Job title", "Location", "Status", "Condition", "Specs", "Warranty until", "Last event"];
+  const header = ["Código", "N.º de serie", "Categoría", "Marca/modelo", "Descripción", "Responsable", "Cargo", "Ubicación", "Estado", "Condición", "Especificaciones", "Garantía hasta", "Último evento"];
   const esc = (v: string | null) => `"${(v ?? "").replaceAll('"', '""')}"`;
   const lines = rows.map((r) =>
     [r.assetTag, r.serialNumber, r.category, r.brandModel, r.description, r.holder, r.jobTitle, r.location, STATUS_LABEL[r.status], r.condition, r.specs, r.warrantyExpiresAt?.slice(0, 10) ?? null, r.lastEventAt?.slice(0, 10) ?? null]
@@ -202,18 +202,18 @@ export function ItemsTable({
         <div className="relative w-full sm:w-72">
           <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Search tag, serial, person, specs…"
+            placeholder="Buscar código, serie, persona, especificaciones…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="pl-8"
           />
         </div>
-        <FilterSelect value={category} onChange={setCategory} placeholder="All categories" options={categories.map((c) => [c, c])} />
-        <FilterSelect value={status} onChange={setStatus} placeholder="All statuses" options={ITEM_STATUSES.map((s) => [s, STATUS_LABEL[s]])} />
-        <FilterSelect value={branch} onChange={setBranch} placeholder="All branches" options={branches.map((b) => [b, b])} />
-        <FilterSelect value={department} onChange={setDepartment} placeholder="All departments" options={departments.map((d) => [d, d])} />
+        <FilterSelect value={category} onChange={setCategory} placeholder="Todas las categorías" options={categories.map((c) => [c, c])} />
+        <FilterSelect value={status} onChange={setStatus} placeholder="Todos los estados" options={ITEM_STATUSES.map((s) => [s, STATUS_LABEL[s]])} />
+        <FilterSelect value={branch} onChange={setBranch} placeholder="Todas las sucursales" options={branches.map((b) => [b, b])} />
+        <FilterSelect value={department} onChange={setDepartment} placeholder="Todos los departamentos" options={departments.map((d) => [d, d])} />
         <Button variant="outline" className="ml-auto" onClick={exportCsv} disabled={filtered.length === 0}>
-          <DownloadIcon /> Export CSV
+          <DownloadIcon /> Exportar CSV
         </Button>
       </div>
 
@@ -232,7 +232,7 @@ export function ItemsTable({
             {table.getRowModel().rows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={columns.length} className="h-24 text-center text-muted-foreground">
-                  {rows.length === 0 ? "No items yet." : "No items match these filters."}
+                  {rows.length === 0 ? "Aún no hay equipos." : "Ningún equipo coincide con estos filtros."}
                 </TableCell>
               </TableRow>
             ) : (
@@ -255,7 +255,7 @@ export function ItemsTable({
         </Table>
       </div>
       <p className="text-xs text-muted-foreground">
-        Showing {filtered.length} of {rows.length}
+        Mostrando {filtered.length} de {rows.length}
       </p>
     </div>
   );

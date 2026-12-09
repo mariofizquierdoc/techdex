@@ -1,105 +1,123 @@
 # techdex
-Inventory for tech devices in the company.
+Inventario de los equipos tecnológicos de la empresa.
 
-Track every device: who has it, their job title and location, its condition, and a dated history of
-everything that happened to it (bought, assigned, returned, repaired, notes).
+Registra cada equipo: quién lo tiene, su cargo y ubicación, la condición del equipo y un historial con fechas de
+todo lo que le pasó (compra, asignación, devolución, reparaciones, notas).
 
-## Stack
+## Tecnologías
 Next.js 15 (App Router, Server Actions) · TypeScript · Prisma 6 + SQLite · Auth.js v5 · Tailwind + shadcn/ui · Vitest
 
-## Getting started
+La interfaz está en español. Los valores internos de la base de datos (`IN_USE`, `MOBILE_LINE`…), el código y las
+rutas de las URL (`/items`, `/people`) siguen en inglés.
+
+## Primeros pasos
 ```bash
 npm install
-cp .env.example .env          # then set AUTH_SECRET (npx auth secret) and seed passwords
-npm run db:migrate            # creates prisma/dev.db
-npm run db:seed               # admin + viewer accounts, categories, sample data
+cp .env.example .env          # luego defina AUTH_SECRET (npx auth secret) y las contraseñas del seed
+npm run db:migrate            # crea prisma/dev.db
+npm run db:seed               # cuentas de administrador y lector, categorías, datos de ejemplo
 npm run dev                   # http://localhost:3000
 ```
-Default seed accounts (change them in `.env` before seeding, or reset their passwords under **Users**):
+Cuentas que crea el seed (cámbielas en `.env` antes de ejecutarlo, o restablezca sus contraseñas en **Usuarios**):
 
-| Role   | Email                | Password     |
-|--------|----------------------|--------------|
-| Admin  | `admin@example.com`  | `admin1234`  |
-| Viewer | `viewer@example.com` | `viewer1234` |
+| Rol           | Correo               | Contraseña   |
+|---------------|----------------------|--------------|
+| Administrador | `admin@example.com`  | `admin1234`  |
+| Lector        | `viewer@example.com` | `viewer1234` |
 
 ## Roles
-- **Admin**: create/edit/delete items, assign, return, record repairs, manage people, categories and users.
-- **Viewer**: read-only access to everything except the settings pages.
+- **Administrador**: crea, edita y elimina equipos; asigna, recibe devoluciones, registra reparaciones; gestiona
+  personas, categorías y usuarios.
+- **Lector**: solo lectura de todo, excepto las páginas de configuración.
 
-Permissions are enforced in every server action (`requireAdmin()` in `src/lib/authz.ts`), not just hidden in the UI.
+Los permisos se validan en cada server action (`requireAdmin()` en `src/lib/authz.ts`), no solo se ocultan en la
+interfaz.
 
-## Data model
-- **Branch** (Guayaquil, Quito, Cuenca, Manta, Machala) and **Department**: managed lists under **Settings**.
-- **Person**: someone who can hold equipment or services (name, email, department, branch, current job title,
-  active). Deactivate people who leave; their history stays.
-- **Location**: a place inside a branch (office, floor, storeroom), shown as "Branch › Location".
-- **Category**: with an asset tag prefix (`LT`, `DT`, `MN`…). A blank asset tag is generated as `LT-0001`, `LT-0002`…
-- **Item**: asset tag, serial, category, brand/model, description, free-form specs (CPU, RAM, AnyDesk ID…), price,
-  purchase date, invoice/PO number, warranty expiry, condition, ownership (`Owned`, `Leased`, `Outsourced`) with
-  an optional lease contract, status (`In use`, `In storage`, `In repair`, `Retired`) and current location.
-  A monitor or UPS can be **attached** to a PC (one level); it then follows the PC when it is assigned, returned,
-  moved or retired.
-- **Assignment**: one row per holding period: item, the person *or department* holding it, job title and location
-  at hand-over, start and end date. The open row (no end date) is the current holder.
-- **ItemEvent**: the item history. Each event has the real-world date it happened, notes, the assignment it belongs
-  to, the location after it, a repair cost for repairs, and from/to status only when the status changed. Items with
-  history can't be deleted; retire them instead.
-- **Vendor** and **Service**: phone lines, PBX and printer lease contracts, internet links, licences, domains, SSL
-  certificates and hosting, with holder (person or department), branch, price per billing period, renewal date
-  and status (`Active`, `To replace`, `To cancel`, `Cancelled`). A contract groups its lines and leased items.
-- **ServiceEvent**: the service history (created/imported, holder, price, renewal, status, notes).
+## Modelo de datos
+- **Sucursal** (Guayaquil, Quito, Cuenca, Manta, Machala) y **Departamento**: listas que se gestionan en
+  **Configuración**.
+- **Persona**: alguien que puede tener equipos o servicios a cargo (nombre, correo, departamento, sucursal, cargo
+  actual, activa). Desactive a quienes dejan la empresa; su historial se conserva.
+- **Ubicación**: un lugar dentro de una sucursal (oficina, piso, bodega), mostrado como "Sucursal › Ubicación".
+- **Categoría**: con un prefijo de código (`LT`, `DT`, `MN`…). Un código vacío se genera como `LT-0001`,
+  `LT-0002`…
+- **Equipo**: código, n.º de serie, categoría, marca/modelo, descripción, especificaciones libres (CPU, RAM, ID de
+  AnyDesk…), precio, fecha de compra, n.º de factura/OC, fin de garantía, condición, propiedad (Propio, Arrendado,
+  Tercerizado) con un contrato de arriendo opcional, estado (En uso, En bodega, En reparación, Dado de baja) y
+  ubicación actual. Un monitor o UPS puede **vincularse** a un PC (un solo nivel); desde entonces lo acompaña
+  cuando se asigna, devuelve, mueve o da de baja.
+- **Asignación**: una fila por periodo de tenencia: el equipo, la persona *o departamento* que lo tiene, el cargo y
+  la ubicación al entregarlo, y las fechas de inicio y fin. La fila abierta (sin fecha de fin) es el responsable
+  actual.
+- **Evento del equipo** (`ItemEvent`): el historial del equipo. Cada evento tiene la fecha real en que ocurrió,
+  notas, la asignación a la que pertenece, la ubicación posterior, el costo en las reparaciones y el estado
+  anterior y nuevo solo cuando el estado cambió. Los equipos con historial no se pueden eliminar; se dan de baja.
+- **Proveedor** y **Servicio**: líneas telefónicas, contratos PBX y de arriendo de impresoras, enlaces de internet,
+  licencias, dominios, certificados SSL y hosting, con responsable (persona o departamento), sucursal, precio por
+  periodo de facturación, fecha de renovación y estado (Activo, Por reponer, Por dar de baja, Cancelado). Un
+  contrato agrupa sus líneas y los equipos arrendados.
+- **Evento del servicio** (`ServiceEvent`): el historial del servicio (creación o importación, responsable, precio,
+  renovación, estado, notas).
 
-All changes to status, holder, location or condition go through `src/lib/inventory.ts` (items) and
-`src/lib/services.ts` (services), which write the event and update the record in a single transaction.
+Todo cambio de estado, responsable, ubicación o condición pasa por `src/lib/inventory.ts` (equipos) y
+`src/lib/services.ts` (servicios), que registran el evento y actualizan el registro en una sola transacción.
 
-## Scripts
-| Command | What it does |
+## Comandos
+| Comando | Qué hace |
 |---|---|
-| `npm run dev` | Dev server |
-| `npm run build && npm start` | Production build / server |
-| `npm test` | Unit tests (uses a throwaway `prisma/test.db`) |
+| `npm run dev` | Servidor de desarrollo |
+| `npm run build && npm start` | Compilación y servidor de producción |
+| `npm test` | Pruebas (usan una base desechable, `prisma/test.db`) |
 | `npm run lint` | ESLint |
-| `npm run db:migrate` | Apply / create migrations |
-| `npm run db:seed` | Seed accounts, categories and sample data (sample items only on an empty DB) |
-| `npm run db:studio` | Browse the database in Prisma Studio |
-| `npm run import:extract` | Read the inventory spreadsheets into a review workbook (see below) |
-| `npm run import:load` | Load the reviewed workbook (`--dry-run` first) |
+| `npm run db:migrate` | Aplica o crea migraciones |
+| `npm run db:seed` | Crea cuentas, categorías y datos de ejemplo (los equipos de ejemplo solo en una base vacía) |
+| `npm run db:studio` | Explora la base de datos con Prisma Studio |
+| `npm run import:extract` | Lee las hojas de cálculo del inventario y genera un libro de revisión (ver abajo) |
+| `npm run import:load` | Carga el libro revisado (primero con `--dry-run`) |
 
-## Importing the spreadsheets
-A one-off import of `INVENTARIO SISTEMAS.xlsx` and `Lineas, planes y convencional.xlsx`, in three steps:
+El seed busca las categorías por su prefijo: en una base que ya tiene categorías (por ejemplo, con los nombres
+anteriores en inglés) conserva esos nombres y no crea duplicados.
 
-1. **Extract**: writes `import/review.xlsx` and `import/report.md`. Nothing touches the database.
+## Importar las hojas de cálculo
+Una importación única de `INVENTARIO SISTEMAS.xlsx` y `Lineas, planes y convencional.xlsx`, en tres pasos:
+
+1. **Extraer**: escribe `import/review.xlsx` e `import/report.md`. No toca la base de datos.
    ```
-   npm run import:extract -- --inventory "<INVENTARIO SISTEMAS.xlsx>" --lines "<Lineas, planes y convencional.xlsx>" --people "<people.csv|xlsx>"
+   npm run import:extract -- --inventory "<INVENTARIO SISTEMAS.xlsx>" --lines "<Lineas, planes y convencional.xlsx>" --people "<personas.csv|xlsx>"
    ```
-   The people list needs the columns Name, Email, Department, Job title and Branch (Spanish headers such as
-   Nombre, Correo, Departamento, Cargo and Sucursal work too). Email is required.
-2. **Review**: read `report.md` (duplicates, holders without a match), then edit the workbook: the *How to* sheet
-   explains each column. Every holder needs a match (`person:<email>`, `department:<name>` or `storage`), and
-   duplicates are resolved with *Merge into* or *Skip*.
-3. **Load**: `npm run import:load -- --dry-run` checks everything and loads into a throwaway copy of the database,
-   then prints what would be created. Repeat until it is clean, then run `npm run import:load` (a backup of the
-   database is written next to it first). The load refuses a database that already has items or services unless
-   given `--allow-nonempty`.
+   La lista de personas necesita las columnas Nombre, Correo, Departamento, Cargo y Sucursal (también sirven los
+   encabezados en inglés Name, Email, Department, Job title y Branch). El correo es obligatorio.
+2. **Revisar**: lea `report.md` (duplicados, responsables sin correspondencia) y luego edite el libro; la hoja
+   *Instrucciones* explica cada columna. Cada responsable necesita una correspondencia en la hoja *Responsables*
+   (`persona:<correo>`, `departamento:<nombre>` o `bodega`), y los duplicados se resuelven con *Unir a* u
+   *Omitir*.
+3. **Cargar**: `npm run import:load -- --dry-run` lo revisa todo y carga en una copia desechable de la base de
+   datos, y luego muestra lo que se crearía. Repita hasta que no haya problemas y entonces ejecute
+   `npm run import:load` (antes se escribe un respaldo de la base junto a ella). La carga rechaza una base que ya
+   tiene equipos o servicios, salvo que se use `--allow-nonempty`.
 
-**Privacy.** The `import/` folder holds personal data and is git-ignored. The importer reads only the columns it
-needs. In the computer blocks it never reads columns E–J or L–P (IP, Office, email, antivirus, licences and
-activation keys). Any cell that looks like a password, key, login or IP address is dropped and only counted.
-Passwords are never stored in techdex.
+Un libro extraído antes del cambio a español (hojas *Items*, *Services*, *Holders*…; valores como `person:`,
+`storage`, `Owned`, `yes` y categorías en inglés) se sigue cargando sin cambios.
 
-## Deploying (Windows Server intranet)
-1. Install Node.js LTS and [NSSM](https://nssm.cc).
-2. In the project folder: `npm ci`, create `.env` (set `DATABASE_URL="file:./prod.db"`, a fresh `AUTH_SECRET`,
-   `AUTH_TRUST_HOST=true`, `AUTH_URL`, strong seed passwords), then
-   `npx prisma migrate deploy`, `npm run db:seed` (first time only), `npm run build`.
-3. Run as a service: `nssm install techdex "C:\Program Files\nodejs\npm.cmd" "start -- -p 3000"`,
-   set its `AppDirectory` to the project folder, then `nssm start techdex`.
-4. Expose it: open TCP 3000 in Windows Firewall, or (better) put IIS with URL Rewrite + ARR in front as a reverse
-   proxy with an HTTPS certificate from your internal CA.
+**Privacidad.** La carpeta `import/` contiene datos personales y git la ignora. El importador lee solo las
+columnas que necesita. En los bloques de computadoras nunca lee las columnas E–J ni L–P (IP, Office, correo,
+antivirus, licencias y claves de activación). Toda celda que parezca una contraseña, clave, usuario o dirección
+IP se descarta y solo se cuenta. techdex nunca guarda contraseñas.
 
-To update: `git pull`, `npm ci`, `npx prisma migrate deploy`, `npm run build`, `nssm restart techdex`.
-Use `migrate deploy` on servers, never `migrate dev` or `migrate reset`.
+## Despliegue (intranet en Windows Server)
+1. Instale Node.js LTS y [NSSM](https://nssm.cc).
+2. En la carpeta del proyecto: `npm ci`, cree `.env` (defina `DATABASE_URL="file:./prod.db"`, un `AUTH_SECRET`
+   nuevo, `AUTH_TRUST_HOST=true`, `AUTH_URL` y contraseñas fuertes para el seed), y luego
+   `npx prisma migrate deploy`, `npm run db:seed` (solo la primera vez), `npm run build`.
+3. Ejecútelo como servicio: `nssm install techdex "C:\Program Files\nodejs\npm.cmd" "start -- -p 3000"`,
+   defina su `AppDirectory` como la carpeta del proyecto y luego `nssm start techdex`.
+4. Publíquelo: abra el puerto TCP 3000 en el Firewall de Windows o, mejor, ponga IIS con URL Rewrite + ARR delante
+   como proxy inverso, con un certificado HTTPS de su CA interna.
 
-## Backups
-All data lives in a single SQLite file (`prisma/dev.db` locally, `prisma/prod.db` on the server). Back it up by
-copying that file while the app is stopped, or with `sqlite3 prod.db ".backup backup.db"` while it runs.
+Para actualizar: `git pull`, `npm ci`, `npx prisma migrate deploy`, `npm run build`, `nssm restart techdex`.
+En los servidores use `migrate deploy`, nunca `migrate dev` ni `migrate reset`.
+
+## Respaldos
+Todos los datos están en un solo archivo SQLite (`prisma/dev.db` en local, `prisma/prod.db` en el servidor).
+Respáldelo copiando ese archivo con la aplicación detenida, o con `sqlite3 prod.db ".backup backup.db"` mientras
+está en marcha.

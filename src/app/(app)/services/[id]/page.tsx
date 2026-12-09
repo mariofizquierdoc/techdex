@@ -16,7 +16,7 @@ import { ServiceTimeline } from "./service-timeline";
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const s = await db.service.findUnique({ where: { id }, select: { name: true } });
-  return { title: s?.name ?? "Service" };
+  return { title: s?.name ?? "Servicio" };
 }
 
 export default async function ServicePage({ params }: { params: Promise<{ id: string }> }) {
@@ -50,11 +50,11 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
 
   const monthly = monthlyCents(service);
   const details: [string, React.ReactNode][] = [
-    ["Type", SERVICE_TYPE_LABEL[service.type]],
-    ["Number / identifier", service.identifier ?? "—"],
-    ["Vendor", service.vendor?.name ?? "—"],
+    ["Tipo", SERVICE_TYPE_LABEL[service.type]],
+    ["Número / identificador", service.identifier ?? "—"],
+    ["Proveedor", service.vendor?.name ?? "—"],
     [
-      "Part of contract",
+      "Parte del contrato",
       service.parent ? (
         <Link href={`/services/${service.parent.id}`} className="hover:underline">
           {service.parent.name}
@@ -64,7 +64,7 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
       ),
     ],
     [
-      "Held by",
+      "A cargo de",
       service.person ? (
         <Link href={`/people/${service.person.id}`} className="font-medium hover:underline">
           {service.person.name}
@@ -73,17 +73,17 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
         (service.department?.name ?? "—")
       ),
     ],
-    ["Branch", service.branch?.name ?? "—"],
-    ["Price", service.costCents != null ? `${formatCents(service.costCents)} · ${billingLabel(service.billingMonths)}` : "—"],
-    ["Per month", monthly != null ? formatCents(monthly) : "—"],
+    ["Sucursal", service.branch?.name ?? "—"],
+    ["Precio", service.costCents != null ? `${formatCents(service.costCents)} · ${billingLabel(service.billingMonths)}` : "—"],
+    ["Al mes", monthly != null ? formatCents(monthly) : "—"],
     [
-      "Next renewal",
+      "Próxima renovación",
       <span key="r" className="inline-flex items-center gap-2">
         {formatDate(service.renewsAt)}
         {service.status !== "CANCELLED" && <RenewalBadge state={renewalState(service.renewsAt)} />}
       </span>,
     ],
-    ["Payment method", service.paymentMethod ?? "—"],
+    ["Forma de pago", service.paymentMethod ?? "—"],
     ...specsEntries(service.details),
   ];
 
@@ -91,7 +91,7 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
     <div className="grid gap-6">
       <div>
         <Link href="/services" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeftIcon className="size-4" /> All services
+          <ArrowLeftIcon className="size-4" /> Todos los servicios
         </Link>
         <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -125,7 +125,7 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
         <div className="grid content-start gap-6">
           <Card>
             <CardHeader>
-              <CardTitle>Details</CardTitle>
+              <CardTitle>Detalles</CardTitle>
             </CardHeader>
             <CardContent>
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
@@ -143,7 +143,7 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
           {service.children.length > 0 && (
             <Card>
               <CardHeader>
-                <CardTitle>In this contract ({service.children.length})</CardTitle>
+                <CardTitle>En este contrato ({service.children.length})</CardTitle>
               </CardHeader>
               <CardContent>
                 <ul className="grid gap-2 text-sm">
@@ -170,7 +170,7 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
           {service.items.length > 0 && (
             <Card>
               <CardHeader>
-                <CardTitle>Items under this contract ({service.items.length})</CardTitle>
+                <CardTitle>Equipos de este contrato ({service.items.length})</CardTitle>
               </CardHeader>
               <CardContent>
                 <ul className="grid gap-2 text-sm">
@@ -193,7 +193,7 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
 
         <Card>
           <CardHeader>
-            <CardTitle>History</CardTitle>
+            <CardTitle>Historial</CardTitle>
           </CardHeader>
           <CardContent>
             <ServiceTimeline

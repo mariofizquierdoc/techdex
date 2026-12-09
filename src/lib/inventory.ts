@@ -27,7 +27,7 @@ const ORIGIN_EVENTS = ["PURCHASED", "IMPORTED"] as const;
 
 async function getItemOrThrow(tx: Tx, itemId: string) {
   const item = await tx.item.findUnique({ where: { id: itemId } });
-  if (!item) throw new DomainError("Item not found");
+  if (!item) throw new DomainError("Equipo no encontrado");
   return item;
 }
 
@@ -39,12 +39,12 @@ export async function getOpenAssignment(tx: Tx, itemId: string) {
 async function assertLocation(tx: Tx, locationId: string | undefined | null) {
   if (!locationId) return;
   const loc = await tx.location.findUnique({ where: { id: locationId } });
-  if (!loc) throw new DomainError("Location not found");
+  if (!loc) throw new DomainError("Ubicación no encontrada");
 }
 
 async function assertContract(tx: Tx, contractId: string | undefined | null) {
   if (contractId && !(await tx.service.findUnique({ where: { id: contractId }, select: { id: true } }))) {
-    throw new DomainError("Contract not found");
+    throw new DomainError("Contrato no encontrado");
   }
 }
 
@@ -55,7 +55,7 @@ function statusChange(from: ItemStatus, to: ItemStatus) {
 
 /** Items attached to a PC must be detached before being handled on their own. */
 function assertNotAttached(item: Item, action: string) {
-  if (item.attachedToId) throw new DomainError(`This item is attached to another item; detach it before you ${action} it`);
+  if (item.attachedToId) throw new DomainError(`Este equipo está vinculado a otro; desvincúlelo antes de ${action}`);
 }
 
 async function attachedChildren(tx: Tx, itemId: string) {
@@ -100,7 +100,7 @@ export type ItemOrigin = { type: "PURCHASED" } | { type: "IMPORTED"; occurredAt:
 export async function createItem(input: ItemInput, userId: string, origin: ItemOrigin = { type: "PURCHASED" }) {
   return db.$transaction(async (tx) => {
     await assertLocation(tx, input.locationId);
-    if (!(await tx.category.findUnique({ where: { id: input.categoryId } }))) throw new DomainError("Category not found");
+    if (!(await tx.category.findUnique({ where: { id: input.categoryId } }))) throw new DomainError("Categoría no encontrada");
     await assertContract(tx, input.contractId);
     const assetTag = input.assetTag ?? (await nextAssetTag(tx, input.categoryId));
     const item = await tx.item.create({
@@ -145,8 +145,8 @@ async function deletionBlocker(tx: Tx | typeof db, itemId: string) {
     tx.itemEvent.count({ where: { itemId, type: { notIn: [...ORIGIN_EVENTS] } } }),
     tx.item.count({ where: { OR: [{ attachedToId: itemId }, { id: itemId, attachedToId: { not: null } }] } }),
   ]);
-  if (assignments > 0 || otherEvents > 0) return "This item has history and can't be deleted. Retire it instead.";
-  if (links > 0) return "Detach the items linked to this one first.";
+  if (assignments > 0 || otherEvents > 0) return "Este equipo tiene historial y no se puede eliminar. Dele de baja en su lugar.";
+  if (links > 0) return "Primero desvincule los equipos vinculados a este.";
   return null;
 }
 
@@ -278,7 +278,7 @@ async function moveStep(tx: Tx, item: Item, locationId: string, occurredAt: Date
 }
 
 /** Note written on attached items when they follow their parent. */
-const followNote = (parent: Item) => `With ${parent.assetTag}`;
+const followNote = (parent: Item) => `Con ${parent.assetTag}`;
 
 // ---------- Assignment ----------
 
@@ -291,33 +291,33 @@ const followNote = (parent: Item) => `With ${parent.assetTag}`;
 export async function assignItem(itemId: string, input: AssignInput, userId: string) {
   return db.$transaction(async (tx) => {
     const item = await getItemOrThrow(tx, itemId);
-    assertNotAttached(item, "assign");
-    if (item.status === "RETIRED") throw new DomainError("Retired items can't be assigned");
+    assertNotAttached(item, "asignarlo");
+    if (item.status === "RETIRED") throw new DomainError("Los equipos dados de baja no se pueden asignar");
     await assertLocation(tx, input.locationId);
 
     let target: Target;
     let holderName: string;
     if (input.personId && !input.departmentId) {
       const person = await tx.person.findUnique({ where: { id: input.personId } });
-      if (!person) throw new DomainError("Person not found");
-      if (!person.active) throw new DomainError(`${person.name} is inactive and can't receive items`);
+      if (!person) throw new DomainError("Persona no encontrada");
+      if (!person.active) throw new DomainError(`${person.name} está inactiva y no puede recibir equipos`);
       target = { personId: person.id };
       holderName = person.name;
       const jobTitle = input.jobTitle ?? null;
       if (person.jobTitle !== jobTitle) await tx.person.update({ where: { id: person.id }, data: { jobTitle } });
     } else if (input.departmentId && !input.personId) {
       const dept = await tx.department.findUnique({ where: { id: input.departmentId } });
-      if (!dept) throw new DomainError("Department not found");
+      if (!dept) throw new DomainError("Departamento no encontrado");
       target = { departmentId: dept.id };
       holderName = dept.name;
     } else {
-      throw new DomainError("Choose a person or a department");
+      throw new DomainError("Elija una persona o un departamento");
     }
 
     const open = await getOpenAssignment(tx, itemId);
     const sameHolder =
       !!open && (open.personId ?? null) === (target.personId ?? null) && (open.departmentId ?? null) === (target.departmentId ?? null);
-    const replacedNote = sameHolder ? "New position recorded" : `Reassigned to ${holderName}`;
+    const replacedNote = sameHolder ? "Nuevo cargo registrado" : `Reasignado a ${holderName}`;
 
     const step: AssignStep = {
       target,
@@ -336,8 +336,8 @@ export async function assignItem(itemId: string, input: AssignInput, userId: str
 
 async function unassignInTx(tx: Tx, itemId: string, input: UnassignInput, userId: string) {
   const item = await getItemOrThrow(tx, itemId);
-  assertNotAttached(item, "return");
-  if (!(await getOpenAssignment(tx, itemId))) throw new DomainError("Item isn't assigned to anyone");
+  assertNotAttached(item, "devolverlo");
+  if (!(await getOpenAssignment(tx, itemId))) throw new DomainError("El equipo no está asignado a nadie");
   await assertLocation(tx, input.locationId);
 
   const step: ReturnStep = { toStatus: input.toStatus, locationId: input.locationId, occurredAt: input.occurredAt, notes: input.notes ?? null };
@@ -357,12 +357,12 @@ export async function unassignItem(itemId: string, input: UnassignInput, userId:
 export async function moveItem(itemId: string, input: MoveInput, userId: string) {
   return db.$transaction(async (tx) => {
     const item = await getItemOrThrow(tx, itemId);
-    assertNotAttached(item, "move");
+    assertNotAttached(item, "moverlo");
     if (await getOpenAssignment(tx, itemId)) {
-      throw new DomainError("Assigned items move with their holder; reassign it to change its location");
+      throw new DomainError("Los equipos asignados se mueven con su responsable; reasígnelo para cambiar su ubicación");
     }
     await assertLocation(tx, input.locationId);
-    if (item.locationId === input.locationId) throw new DomainError("Item is already at that location");
+    if (item.locationId === input.locationId) throw new DomainError("El equipo ya está en esa ubicación");
 
     const updated = await moveStep(tx, item, input.locationId, input.occurredAt, input.notes ?? null, userId);
     for (const child of await attachedChildren(tx, itemId)) {
@@ -380,13 +380,13 @@ export async function moveItem(itemId: string, input: MoveInput, userId: string)
 export async function changeStatus(itemId: string, input: StatusInput, userId: string) {
   return db.$transaction(async (tx) => {
     const item = await getItemOrThrow(tx, itemId);
-    if (input.toStatus === item.status) throw new DomainError("Item already has that status");
+    if (input.toStatus === item.status) throw new DomainError("El equipo ya tiene ese estado");
     const repairOnly = input.toStatus === "IN_REPAIR" || item.status === "IN_REPAIR";
-    if (!repairOnly) assertNotAttached(item, "change the status of");
+    if (!repairOnly) assertNotAttached(item, "cambiar su estado");
 
     const open = await getOpenAssignment(tx, itemId);
     if (input.toStatus === "IN_USE") {
-      if (!open) throw new DomainError("Assign the item to someone to mark it in use");
+      if (!open) throw new DomainError("Asigne el equipo a alguien para marcarlo en uso");
     } else if (input.toStatus !== "IN_REPAIR") {
       if (open) return unassignInTx(tx, itemId, { ...input, toStatus: input.toStatus }, userId);
       const step: ReturnStep = { toStatus: input.toStatus, occurredAt: input.occurredAt, notes: input.notes ?? null };
@@ -421,19 +421,19 @@ export async function changeStatus(itemId: string, input: StatusInput, userId: s
  */
 export async function attachItem(childId: string, input: AttachInput, userId: string) {
   return db.$transaction(async (tx) => {
-    if (childId === input.parentId) throw new DomainError("An item can't be attached to itself");
+    if (childId === input.parentId) throw new DomainError("Un equipo no puede vincularse a sí mismo");
     const child = await getItemOrThrow(tx, childId);
     const parent = await getItemOrThrow(tx, input.parentId);
-    if (child.attachedToId) throw new DomainError(`${child.assetTag} is already attached to another item`);
-    if (parent.attachedToId) throw new DomainError(`${parent.assetTag} is itself attached to another item`);
+    if (child.attachedToId) throw new DomainError(`${child.assetTag} ya está vinculado a otro equipo`);
+    if (parent.attachedToId) throw new DomainError(`${parent.assetTag} está vinculado a otro equipo`);
     if (await tx.item.count({ where: { attachedToId: childId } })) {
-      throw new DomainError(`${child.assetTag} has items attached to it and can't be attached to another`);
+      throw new DomainError(`${child.assetTag} tiene equipos vinculados y no puede vincularse a otro`);
     }
-    if (child.status === "RETIRED" || parent.status === "RETIRED") throw new DomainError("Retired items can't be attached");
+    if (child.status === "RETIRED" || parent.status === "RETIRED") throw new DomainError("Los equipos dados de baja no se pueden vincular");
 
     // Take the parent's holder, location and status.
     const open = await getOpenAssignment(tx, parent.id);
-    const note = `Attached to ${parent.assetTag}`;
+    const note = `Vinculado a ${parent.assetTag}`;
     let updated: Item;
     if (open) {
       const target: Target = open.personId ? { personId: open.personId } : { departmentId: open.departmentId! };
@@ -453,7 +453,7 @@ export async function attachItem(childId: string, input: AttachInput, userId: st
     await tx.itemEvent.createMany({
       data: [
         { itemId: childId, type: "ATTACHED", occurredAt: input.occurredAt, notes: [note, input.notes].filter(Boolean).join(". "), createdById: userId },
-        { itemId: parent.id, type: "ATTACHED", occurredAt: input.occurredAt, notes: `${child.assetTag} attached`, createdById: userId },
+        { itemId: parent.id, type: "ATTACHED", occurredAt: input.occurredAt, notes: `${child.assetTag} vinculado`, createdById: userId },
       ],
     });
     return tx.item.update({ where: { id: updated.id }, data: { attachedToId: parent.id } });
@@ -464,12 +464,12 @@ export async function attachItem(childId: string, input: AttachInput, userId: st
 export async function detachItem(childId: string, input: DetachInput, userId: string) {
   return db.$transaction(async (tx) => {
     const child = await getItemOrThrow(tx, childId);
-    if (!child.attachedToId) throw new DomainError("This item isn't attached to anything");
+    if (!child.attachedToId) throw new DomainError("Este equipo no está vinculado a nada");
     const parent = await getItemOrThrow(tx, child.attachedToId);
     await tx.itemEvent.createMany({
       data: [
-        { itemId: childId, type: "DETACHED", occurredAt: input.occurredAt, notes: [`Detached from ${parent.assetTag}`, input.notes].filter(Boolean).join(". "), createdById: userId },
-        { itemId: parent.id, type: "DETACHED", occurredAt: input.occurredAt, notes: `${child.assetTag} detached`, createdById: userId },
+        { itemId: childId, type: "DETACHED", occurredAt: input.occurredAt, notes: [`Desvinculado de ${parent.assetTag}`, input.notes].filter(Boolean).join(". "), createdById: userId },
+        { itemId: parent.id, type: "DETACHED", occurredAt: input.occurredAt, notes: `${child.assetTag} desvinculado`, createdById: userId },
       ],
     });
     return tx.item.update({ where: { id: childId }, data: { attachedToId: null } });
@@ -485,7 +485,7 @@ export async function detachItem(childId: string, input: DetachInput, userId: st
 export async function recordRepair(itemId: string, input: RepairInput, userId: string) {
   return db.$transaction(async (tx) => {
     const item = await getItemOrThrow(tx, itemId);
-    if (item.status === "RETIRED") throw new DomainError("Retired items can't be repaired");
+    if (item.status === "RETIRED") throw new DomainError("Los equipos dados de baja no se pueden reparar");
     const open = await getOpenAssignment(tx, itemId);
 
     let toStatus: ItemStatus = item.status;
@@ -541,7 +541,7 @@ export async function setPersonActive(personId: string, active: boolean) {
   if (!active) {
     const held = await db.assignment.count({ where: { personId, endedAt: null } });
     if (held > 0) {
-      throw new DomainError(`This person still has ${held} item${held === 1 ? "" : "s"} assigned. Reassign or return them first.`);
+      throw new DomainError(`Esta persona aún tiene ${held} equipo${held === 1 ? "" : "s"} asignado${held === 1 ? "" : "s"}. Reasígnelos o devuélvalos primero.`);
     }
   }
   return db.person.update({ where: { id: personId }, data: { active } });
@@ -551,7 +551,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export async function deleteCategory(categoryId: string) {
   const used = await db.item.count({ where: { categoryId } });
-  if (used > 0) throw new DomainError(`Category is used by ${plural(used, "item")}`);
+  if (used > 0) throw new DomainError(`La categoría está en uso por ${plural(used, "equipo")}`);
   await db.category.delete({ where: { id: categoryId } });
 }
 
@@ -563,7 +563,7 @@ export async function deleteLocation(locationId: string) {
     db.itemEvent.count({ where: { locationId } }),
   ]);
   if (items + assignments + events > 0) {
-    throw new DomainError("Location is used by items or their history and can't be deleted. Rename it instead.");
+    throw new DomainError("La ubicación está en uso por equipos o su historial y no se puede eliminar. Cámbiele el nombre en su lugar.");
   }
   await db.location.delete({ where: { id: locationId } });
 }
@@ -581,7 +581,7 @@ export async function departmentUsage(departmentId: string) {
 
 export async function deleteDepartment(departmentId: string) {
   if ((await departmentUsage(departmentId)) > 0) {
-    throw new DomainError("Department is used by people, items or services and can't be deleted. Rename it instead.");
+    throw new DomainError("El departamento está en uso por personas, equipos o servicios y no se puede eliminar. Cámbiele el nombre en su lugar.");
   }
   await db.department.delete({ where: { id: departmentId } });
 }
@@ -598,7 +598,7 @@ export async function branchUsage(branchId: string) {
 
 export async function deleteBranch(branchId: string) {
   if ((await branchUsage(branchId)) > 0) {
-    throw new DomainError("Branch has locations, people or services and can't be deleted. Rename it instead.");
+    throw new DomainError("La sucursal tiene ubicaciones, personas o servicios y no se puede eliminar. Cámbiele el nombre en su lugar.");
   }
   await db.branch.delete({ where: { id: branchId } });
 }

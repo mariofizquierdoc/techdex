@@ -76,20 +76,20 @@ function headline(e: TimelineEvent) {
   );
   switch (e.type) {
     case "ASSIGNED":
-      return <>Assigned to {person}</>;
+      return <>Asignado a {person}</>;
     case "UNASSIGNED":
       return (
         <>
-          Returned by {person}
+          Devuelto por {person}
           {e.toStatus && <> → {STATUS_LABEL[e.toStatus].toLowerCase()}</>}
         </>
       );
     case "MOVED":
-      return <>Moved to {e.location ? <span className="font-medium">{e.location}</span> : "another location"}</>;
+      return <>Movido a {e.location ? <span className="font-medium">{e.location}</span> : "otra ubicación"}</>;
     case "REPAIRED":
       return (
         <>
-          Repaired
+          Reparado
           {e.costCents != null && <span className="text-muted-foreground"> · {formatCents(e.costCents)}</span>}
         </>
       );
@@ -105,7 +105,7 @@ function headline(e: TimelineEvent) {
 }
 
 export function Timeline({ events }: { events: TimelineEvent[] }) {
-  if (events.length === 0) return <p className="text-sm text-muted-foreground">No history yet.</p>;
+  if (events.length === 0) return <p className="text-sm text-muted-foreground">Aún no hay historial.</p>;
 
   return (
     <ol className="relative grid gap-5">
@@ -136,7 +136,7 @@ export function Timeline({ events }: { events: TimelineEvent[] }) {
               </div>
               {position && <p className="text-muted-foreground">{position}</p>}
               {e.notes && <p className="mt-1 whitespace-pre-wrap">{e.notes}</p>}
-              <p className="mt-1 text-xs text-muted-foreground">Recorded by {e.createdBy}</p>
+              <p className="mt-1 text-xs text-muted-foreground">Registrado por {e.createdBy}</p>
             </div>
           </li>
         );

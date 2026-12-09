@@ -56,20 +56,20 @@ export function ItemForm({
       <form onSubmit={onSubmit}>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <Field
-            label={isEdit ? "Asset tag *" : "Asset tag"}
+            label={isEdit ? "Código *" : "Código"}
             htmlFor="assetTag"
             error={err.assetTag}
-            hint={isEdit ? "Your internal ID, e.g. LT-0042" : "Leave empty to generate one from the category, e.g. LT-0042"}
+            hint={isEdit ? "Su código interno, p. ej. LT-0042" : "Déjelo vacío para generarlo según la categoría, p. ej. LT-0042"}
           >
-            <Input id="assetTag" name="assetTag" defaultValue={defaults?.assetTag} required={isEdit} placeholder={isEdit ? undefined : "Automatic"} />
+            <Input id="assetTag" name="assetTag" defaultValue={defaults?.assetTag} required={isEdit} placeholder={isEdit ? undefined : "Automático"} />
           </Field>
-          <Field label="Serial number" htmlFor="serialNumber" error={err.serialNumber}>
+          <Field label="N.º de serie" htmlFor="serialNumber" error={err.serialNumber}>
             <Input id="serialNumber" name="serialNumber" defaultValue={defaults?.serialNumber} />
           </Field>
-          <Field label="Category *" htmlFor="categoryId" error={err.categoryId}>
+          <Field label="Categoría *" htmlFor="categoryId" error={err.categoryId}>
             <Select name="categoryId" defaultValue={defaults?.categoryId}>
               <SelectTrigger id="categoryId" className="w-full">
-                <SelectValue placeholder="Choose a category" />
+                <SelectValue placeholder="Elija una categoría" />
               </SelectTrigger>
               <SelectContent>
                 {categories.map((c) => (
@@ -81,32 +81,32 @@ export function ItemForm({
             </Select>
           </Field>
           <div className="grid grid-cols-2 gap-4">
-            <Field label="Brand" htmlFor="brand" error={err.brand}>
+            <Field label="Marca" htmlFor="brand" error={err.brand}>
               <Input id="brand" name="brand" defaultValue={defaults?.brand} placeholder="Dell" />
             </Field>
-            <Field label="Model" htmlFor="model" error={err.model}>
+            <Field label="Modelo" htmlFor="model" error={err.model}>
               <Input id="model" name="model" defaultValue={defaults?.model} placeholder="Latitude 5440" />
             </Field>
           </div>
-          <Field label="Description *" htmlFor="description" error={err.description} className="sm:col-span-2">
+          <Field label="Descripción *" htmlFor="description" error={err.description} className="sm:col-span-2">
             <Input
               id="description"
               name="description"
               defaultValue={defaults?.description}
-              placeholder='14" laptop, 16 GB RAM, 512 GB SSD'
+              placeholder='Portátil 14", 16 GB RAM, SSD 512 GB'
               required
             />
           </Field>
-          <Field label="Specs" htmlFor="specs" error={err.specs} className="sm:col-span-2" hint="Optional details such as RAM, CPU, storage, screen size">
+          <Field label="Especificaciones" htmlFor="specs" error={err.specs} className="sm:col-span-2" hint="Detalles opcionales como RAM, CPU, almacenamiento, pantalla">
             <SpecsEditor defaultValue={defaults?.specs} />
           </Field>
-          <Field label="Purchase price" htmlFor="purchasePrice" error={err.purchasePrice}>
+          <Field label="Precio de compra" htmlFor="purchasePrice" error={err.purchasePrice}>
             <Input id="purchasePrice" name="purchasePrice" inputMode="decimal" defaultValue={defaults?.purchasePrice} placeholder="1299.00" />
           </Field>
-          <Field label="Purchase date" htmlFor="purchasedAt" error={err.purchasedAt}>
+          <Field label="Fecha de compra" htmlFor="purchasedAt" error={err.purchasedAt}>
             <Input id="purchasedAt" name="purchasedAt" type="date" defaultValue={defaults?.purchasedAt} />
           </Field>
-          <Field label="Ownership" htmlFor="ownership" error={err.ownership} hint="Leased or outsourced, e.g. contract printers">
+          <Field label="Propiedad" htmlFor="ownership" error={err.ownership} hint="Arrendado o tercerizado, p. ej. impresoras por contrato">
             <Select name="ownership" defaultValue={defaults?.ownership ?? "OWNED"}>
               <SelectTrigger id="ownership" className="w-full">
                 <SelectValue />
@@ -120,20 +120,20 @@ export function ItemForm({
               </SelectContent>
             </Select>
           </Field>
-          <Field label="Contract" htmlFor="contractId" error={err.contractId} hint="For leased or outsourced items; ignored when owned">
+          <Field label="Contrato" htmlFor="contractId" error={err.contractId} hint="Para equipos arrendados o tercerizados; se ignora si es propio">
             <OptionalSelect id="contractId" name="contractId" options={contracts} defaultValue={defaults?.contractId} />
           </Field>
-          <Field label="Invoice / PO number" htmlFor="invoiceNumber" error={err.invoiceNumber}>
+          <Field label="N.º de factura / OC" htmlFor="invoiceNumber" error={err.invoiceNumber}>
             <Input id="invoiceNumber" name="invoiceNumber" defaultValue={defaults?.invoiceNumber} placeholder="INV-2026-0142" />
           </Field>
-          <Field label="Warranty until" htmlFor="warrantyExpiresAt" error={err.warrantyExpiresAt}>
+          <Field label="Garantía hasta" htmlFor="warrantyExpiresAt" error={err.warrantyExpiresAt}>
             <Input id="warrantyExpiresAt" name="warrantyExpiresAt" type="date" defaultValue={defaults?.warrantyExpiresAt} />
           </Field>
           {!isEdit && (
-            <Field label="Location" htmlFor="locationId" error={err.locationId} hint="Where it is stored now">
+            <Field label="Ubicación" htmlFor="locationId" error={err.locationId} hint="Dónde está guardado ahora">
               <Select name="locationId" defaultValue={defaults?.locationId}>
                 <SelectTrigger id="locationId" className="w-full">
-                  <SelectValue placeholder={locations.length ? "Choose a location" : "No locations yet"} />
+                  <SelectValue placeholder={locations.length ? "Elija una ubicación" : "Aún no hay ubicaciones"} />
                 </SelectTrigger>
                 <SelectContent>
                   {locations.map((l) => (
@@ -147,18 +147,18 @@ export function ItemForm({
           )}
           {!isEdit && (
             <Field
-              label="Condition notes"
+              label="Notas de condición"
               htmlFor="condition"
               error={err.condition}
               className="sm:col-span-2"
-              hint='e.g. "new in box", "good 7/10", "screen scratched"'
+              hint='p. ej. "nuevo en caja", "bueno 7/10", "pantalla rayada"'
             >
               <Textarea id="condition" name="condition" defaultValue={defaults?.condition} rows={3} />
             </Field>
           )}
           {isEdit && (
             <p className="text-sm text-muted-foreground sm:col-span-2">
-              Condition, status, assignee and location are changed from the item page so every change is recorded in its history.
+              La condición, el estado, el responsable y la ubicación se cambian desde la página del equipo para que cada cambio quede en su historial.
             </p>
           )}
           <div className="sm:col-span-2">
@@ -167,9 +167,9 @@ export function ItemForm({
         </CardContent>
         <CardFooter className="justify-end gap-2">
           <Button variant="outline" asChild>
-            <Link href={cancelHref}>Cancel</Link>
+            <Link href={cancelHref}>Cancelar</Link>
           </Button>
-          <SubmitButton pending={pending}>{isEdit ? "Save changes" : "Create item"}</SubmitButton>
+          <SubmitButton pending={pending}>{isEdit ? "Guardar cambios" : "Crear equipo"}</SubmitButton>
         </CardFooter>
       </form>
     </Card>

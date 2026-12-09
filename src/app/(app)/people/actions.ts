@@ -26,7 +26,7 @@ export async function savePersonAction(
       if (personId) await db.person.update({ where: { id: personId }, data });
       else await db.person.create({ data });
     },
-    personId ? "Person updated" : "Person added",
+    personId ? "Persona actualizada" : "Persona agregada",
   );
   if (state.ok) {
     revalidatePath("/people", "layout");
@@ -41,7 +41,7 @@ export async function setPersonActiveAction(personId: string, active: boolean): 
       await requireAdmin();
       await setPersonActive(personId, active);
     },
-    active ? "Person reactivated" : "Person deactivated",
+    active ? "Persona reactivada" : "Persona desactivada",
   );
   if (state.ok) revalidatePath("/people", "layout");
   return state;

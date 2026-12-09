@@ -48,7 +48,7 @@ function FilterSelect({ value, onChange, placeholder, options }: { value: string
 }
 
 function toCsv(rows: ServiceRow[]): string {
-  const header = ["Type", "Name", "Number/identifier", "Contract", "Vendor", "Holder", "Branch", "Monthly", "Renews", "Status"];
+  const header = ["Tipo", "Nombre", "Número/identificador", "Contrato", "Proveedor", "Responsable", "Sucursal", "Mensual", "Renueva", "Estado"];
   const esc = (v: string | null) => `"${(v ?? "").replaceAll('"', '""')}"`;
   const lines = rows.map((r) =>
     [
@@ -104,14 +104,14 @@ export function ServicesTable({ rows, branches, vendors }: { rows: ServiceRow[];
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative w-full sm:w-64">
           <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input placeholder="Search name, number, holder…" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-8" />
+          <Input placeholder="Buscar nombre, número, responsable…" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-8" />
         </div>
-        <FilterSelect value={type} onChange={setType} placeholder="All types" options={SERVICE_TYPES.map((t) => [t, SERVICE_TYPE_LABEL[t]])} />
-        <FilterSelect value={status} onChange={setStatus} placeholder="All statuses" options={SERVICE_STATUSES.map((s) => [s, SERVICE_STATUS_LABEL[s]])} />
-        <FilterSelect value={branch} onChange={setBranch} placeholder="All branches" options={branches.map((b) => [b, b])} />
-        <FilterSelect value={vendor} onChange={setVendor} placeholder="All vendors" options={vendors.map((v) => [v, v])} />
+        <FilterSelect value={type} onChange={setType} placeholder="Todos los tipos" options={SERVICE_TYPES.map((t) => [t, SERVICE_TYPE_LABEL[t]])} />
+        <FilterSelect value={status} onChange={setStatus} placeholder="Todos los estados" options={SERVICE_STATUSES.map((s) => [s, SERVICE_STATUS_LABEL[s]])} />
+        <FilterSelect value={branch} onChange={setBranch} placeholder="Todas las sucursales" options={branches.map((b) => [b, b])} />
+        <FilterSelect value={vendor} onChange={setVendor} placeholder="Todos los proveedores" options={vendors.map((v) => [v, v])} />
         <Button variant="outline" className="ml-auto" onClick={exportCsv} disabled={filtered.length === 0}>
-          <DownloadIcon /> Export CSV
+          <DownloadIcon /> Exportar CSV
         </Button>
       </div>
 
@@ -119,21 +119,21 @@ export function ServicesTable({ rows, branches, vendors }: { rows: ServiceRow[];
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Service</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead>Vendor</TableHead>
-              <TableHead>Holder</TableHead>
-              <TableHead>Branch</TableHead>
-              <TableHead className="text-right">Per month</TableHead>
-              <TableHead>Renews</TableHead>
-              <TableHead>Status</TableHead>
+              <TableHead>Servicio</TableHead>
+              <TableHead>Tipo</TableHead>
+              <TableHead>Proveedor</TableHead>
+              <TableHead>Responsable</TableHead>
+              <TableHead>Sucursal</TableHead>
+              <TableHead className="text-right">Al mes</TableHead>
+              <TableHead>Renueva</TableHead>
+              <TableHead>Estado</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filtered.length === 0 && (
               <TableRow>
                 <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
-                  No services match.
+                  Ningún servicio coincide.
                 </TableCell>
               </TableRow>
             )}
@@ -165,7 +165,7 @@ export function ServicesTable({ rows, branches, vendors }: { rows: ServiceRow[];
           <TableFooter>
             <TableRow>
               <TableCell colSpan={5} className="text-muted-foreground">
-                {filtered.length} service{filtered.length === 1 ? "" : "s"} · monthly total excludes cancelled
+                {filtered.length} servicio{filtered.length === 1 ? "" : "s"} · el total mensual excluye los cancelados
               </TableCell>
               <TableCell className="text-right font-semibold tabular-nums">{formatCents(monthlyTotal)}</TableCell>
               <TableCell colSpan={2} />

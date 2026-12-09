@@ -50,7 +50,7 @@ const TONE: Record<ServiceEventType, string> = {
 };
 
 const price = (e: ServiceTimelineEvent) =>
-  e.costCents != null ? `${formatCents(e.costCents)} ${billingLabel(e.billingMonths).toLowerCase()}` : "no price";
+  e.costCents != null ? `${formatCents(e.costCents)} ${billingLabel(e.billingMonths).toLowerCase()}` : "sin precio";
 
 function Holder({ e }: { e: ServiceTimelineEvent }) {
   if (e.person) {
@@ -60,7 +60,7 @@ function Holder({ e }: { e: ServiceTimelineEvent }) {
       </Link>
     );
   }
-  return e.department ? <span className="font-medium">{e.department}</span> : <>nobody</>;
+  return e.department ? <span className="font-medium">{e.department}</span> : <>nadie</>;
 }
 
 function headline(e: ServiceTimelineEvent) {
@@ -72,7 +72,7 @@ function headline(e: ServiceTimelineEvent) {
           {SERVICE_EVENT_LABEL[e.type]} · {price(e)}
           {(e.person || e.department) && (
             <>
-              {" "}· held by <Holder e={e} />
+              {" "}· a cargo de <Holder e={e} />
             </>
           )}
         </>
@@ -80,13 +80,13 @@ function headline(e: ServiceTimelineEvent) {
     case "HOLDER_CHANGED":
       return (
         <>
-          Now held by <Holder e={e} />
+          Ahora a cargo de <Holder e={e} />
         </>
       );
     case "COST_CHANGED":
-      return <>Price changed to {price(e)}</>;
+      return <>Precio cambiado a {price(e)}</>;
     case "RENEWED":
-      return <>Renewed · next renewal {formatDate(e.renewsAt)}</>;
+      return <>Renovado · próxima renovación {formatDate(e.renewsAt)}</>;
     case "STATUS_CHANGED":
       return (
         <>
@@ -99,7 +99,7 @@ function headline(e: ServiceTimelineEvent) {
 }
 
 export function ServiceTimeline({ events }: { events: ServiceTimelineEvent[] }) {
-  if (events.length === 0) return <p className="text-sm text-muted-foreground">No history yet.</p>;
+  if (events.length === 0) return <p className="text-sm text-muted-foreground">Aún no hay historial.</p>;
   return (
     <ol className="relative grid gap-5">
       <span className="absolute top-2 bottom-2 left-4 w-px bg-border" aria-hidden />
@@ -116,7 +116,7 @@ export function ServiceTimeline({ events }: { events: ServiceTimelineEvent[] }) 
                 <time className="text-xs whitespace-nowrap text-muted-foreground">{formatDate(e.occurredAt)}</time>
               </div>
               {e.notes && <p className="mt-1 whitespace-pre-wrap">{e.notes}</p>}
-              <p className="mt-1 text-xs text-muted-foreground">Recorded by {e.createdBy}</p>
+              <p className="mt-1 text-xs text-muted-foreground">Registrado por {e.createdBy}</p>
             </div>
           </li>
         );

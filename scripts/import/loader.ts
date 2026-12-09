@@ -9,26 +9,59 @@ import { clean, norm } from "./text";
 
 /** Categories the importer uses, with their asset tag prefixes (same as the seed). */
 export const IMPORT_CATEGORIES: Record<string, string> = {
-  Laptop: "LT",
-  Desktop: "DT",
+  Portátil: "LT",
+  Escritorio: "DT",
   Monitor: "MN",
-  "UPS / Regulator": "UP",
-  Printer: "PR",
-  Scanner: "SC",
-  Phone: "PH",
-  Tablet: "TB",
-  Networking: "NW",
-  "CCTV / Security": "CC",
-  Biometric: "BI",
-  Peripheral: "PE",
-  Other: "OT",
+  "UPS / Regulador": "UP",
+  Impresora: "PR",
+  Escáner: "SC",
+  Teléfono: "PH",
+  Tableta: "TB",
+  Redes: "NW",
+  "CCTV / Seguridad": "CC",
+  Biométrico: "BI",
+  Periférico: "PE",
+  Otro: "OT",
 };
 
-const OWNERSHIP: Record<string, "OWNED" | "LEASED" | "OUTSOURCED"> = { OWNED: "OWNED", LEASED: "LEASED", OUTSOURCED: "OUTSOURCED" };
+/** The earlier English names, still accepted in a workbook extracted before the switch. */
+const ENGLISH_CATEGORIES: Record<string, string> = {
+  LAPTOP: "LT",
+  DESKTOP: "DT",
+  "UPS / REGULATOR": "UP",
+  PRINTER: "PR",
+  SCANNER: "SC",
+  PHONE: "PH",
+  TABLET: "TB",
+  NETWORKING: "NW",
+  "CCTV / SECURITY": "CC",
+  BIOMETRIC: "BI",
+  PERIPHERAL: "PE",
+  OTHER: "OT",
+};
+
+/** The importer category a workbook name stands for (Spanish or English, accents optional). */
+export function importCategory(name: string): { name: string; prefix: string } | null {
+  const n = norm(name);
+  const es = Object.entries(IMPORT_CATEGORIES).find(([k]) => norm(k) === n);
+  if (es) return { name: es[0], prefix: es[1] };
+  const prefix = ENGLISH_CATEGORIES[n];
+  const canonical = prefix && Object.entries(IMPORT_CATEGORIES).find(([, p]) => p === prefix);
+  return canonical ? { name: canonical[0], prefix } : null;
+}
+
+const OWNERSHIP: Record<string, "OWNED" | "LEASED" | "OUTSOURCED"> = {
+  PROPIO: "OWNED",
+  ARRENDADO: "LEASED",
+  TERCERIZADO: "OUTSOURCED",
+  OWNED: "OWNED",
+  LEASED: "LEASED",
+  OUTSOURCED: "OUTSOURCED",
+};
 
 export class LoadError extends Error {
   constructor(public problems: string[]) {
-    super(`${problems.length} problem(s) in the review workbook`);
+    super(`${problems.length} problema(s) en el libro de revisión`);
   }
 }
 
@@ -54,17 +87,18 @@ export type LoadSummary = {
 
 type Holder = { kind: "person"; email: string } | { kind: "department"; name: string } | { kind: "storage" };
 
-function parseMatch(match: string): Holder | null | "invalid" {
+/** Reads a Corresponde a value: persona:<correo>, departamento:<nombre> or bodega (English forms also accepted). */
+export function parseMatch(match: string): Holder | null | "invalid" {
   const m = clean(match);
   if (!m) return null;
-  if (/^storage$/i.test(m)) return { kind: "storage" };
-  const [, kind, value] = m.match(/^(person|department)\s*:\s*(.+)$/i) ?? [];
+  if (/^(bodega|storage)$/i.test(m)) return { kind: "storage" };
+  const [, kind, value] = m.match(/^(persona|person|departamento|department)\s*:\s*(.+)$/i) ?? [];
   if (!kind || !value) return "invalid";
-  return kind.toLowerCase() === "person" ? { kind: "person", email: value.trim().toLowerCase() } : { kind: "department", name: value.trim() };
+  return /^person/i.test(kind) ? { kind: "person", email: value.trim().toLowerCase() } : { kind: "department", name: value.trim() };
 }
 
 function serviceStatus(v: string): ServiceStatus | null {
-  const s = norm(v || "Active");
+  const s = norm(v || "Activo");
   return SERVICE_STATUSES.find((st) => st === s.replace(/ /g, "_") || norm(SERVICE_STATUS_LABEL[st]) === s) ?? null;
 }
 
@@ -87,7 +121,7 @@ const itemForm = (i: ItemRow, ids: { categoryId: string; locationId?: string; co
   invoiceNumber: "",
   warrantyExpiresAt: "",
   locationId: ids.locationId ?? "",
-  ownership: OWNERSHIP[norm(i.ownership || "Owned")] ?? "OWNED",
+  ownership: OWNERSHIP[norm(i.ownership || "Propio")] ?? "OWNED",
   contractId: ids.contractId ?? "",
 });
 
@@ -110,7 +144,7 @@ const serviceForm = (s: ServiceRow, ids: Record<string, string | undefined>) => 
 });
 
 const zodMessage = (e: { issues: { path: (string | number)[]; message: string }[] }) =>
-  e.issues.map((i) => `${i.path.join(".") || "row"}: ${i.message}`).join("; ");
+  e.issues.map((i) => `${i.path.join(".") || "fila"}: ${i.message}`).join("; ");
 
 /**
  * Loads a reviewed workbook. Everything is checked first; nothing is written unless the whole
@@ -126,12 +160,12 @@ export async function loadReview(review: Review, opts: LoadOptions = {}): Promis
   const user = opts.userEmail
     ? await db.user.findUnique({ where: { email: opts.userEmail.toLowerCase() } })
     : await db.user.findFirst({ where: { role: "ADMIN" }, orderBy: { createdAt: "asc" } });
-  if (!user) problems.push(opts.userEmail ? `No user with email ${opts.userEmail}` : "No admin user in the database; create one first.");
+  if (!user) problems.push(opts.userEmail ? `No hay ningún usuario con el correo ${opts.userEmail}` : "No hay ningún administrador en la base de datos; cree uno primero.");
 
   if (!opts.allowNonempty) {
     const [items, services] = await Promise.all([db.item.count(), db.service.count()]);
     if (items || services) {
-      problems.push(`The database already has ${items} item(s) and ${services} service(s). Import into an empty database, or pass --allow-nonempty.`);
+      problems.push(`La base de datos ya tiene ${items} equipo(s) y ${services} servicio(s). Importe en una base vacía o use --allow-nonempty.`);
     }
   }
 
@@ -139,8 +173,8 @@ export async function loadReview(review: Review, opts: LoadOptions = {}): Promis
   const people = new Map<string, Review["people"][number]>();
   for (const [i, p] of review.people.entries()) {
     const parsed = personSchema.safeParse({ name: p.name, email: p.email, jobTitle: p.jobTitle, departmentId: "", branchId: "" });
-    if (!parsed.success) problems.push(`People row ${i + 2} (${p.name || p.email || "blank"}): ${zodMessage(parsed.error)}`);
-    else if (people.has(parsed.data.email)) problems.push(`People: ${parsed.data.email} is listed twice`);
+    if (!parsed.success) problems.push(`Personas fila ${i + 2} (${p.name || p.email || "vacía"}): ${zodMessage(parsed.error)}`);
+    else if (people.has(parsed.data.email)) problems.push(`Personas: ${parsed.data.email} aparece dos veces`);
     else people.set(parsed.data.email, { ...p, email: parsed.data.email });
   }
   const dbPeopleEmails = new Set((await db.person.findMany({ select: { email: true } })).map((p) => p.email));
@@ -150,11 +184,11 @@ export async function loadReview(review: Review, opts: LoadOptions = {}): Promis
   for (const h of review.holders) {
     const m = parseMatch(h.match);
     if (m === "invalid") {
-      problems.push(`Holders: "${h.holder}" has match "${h.match}"; use person:<email>, department:<name>, storage or leave it blank`);
+      problems.push(`Responsables: "${h.holder}" tiene "${h.match}"; use persona:<correo>, departamento:<nombre>, bodega o déjelo vacío`);
       continue;
     }
     if (m?.kind === "person" && !people.has(m.email) && !dbPeopleEmails.has(m.email)) {
-      problems.push(`Holders: "${h.holder}" points to ${m.email}, who is not in the People sheet`);
+      problems.push(`Responsables: "${h.holder}" apunta a ${m.email}, que no está en la hoja Personas`);
     }
     holders.set(norm(h.holder), m);
   }
@@ -163,7 +197,7 @@ export async function loadReview(review: Review, opts: LoadOptions = {}): Promis
   // ----- Items -----
   const byKey = new Map<string, ItemRow>();
   for (const i of review.items) {
-    if (byKey.has(i.key)) problems.push(`Items: key ${i.key} is used twice`);
+    if (byKey.has(i.key)) problems.push(`Equipos: la clave ${i.key} se usa dos veces`);
     byKey.set(i.key, i);
   }
   const skipped = review.items.filter((i) => yes(i.skip));
@@ -172,8 +206,8 @@ export async function loadReview(review: Review, opts: LoadOptions = {}): Promis
   const activeKeys = new Set(active.map((i) => i.key));
   const mergeNotes = new Map<string, string[]>();
   for (const m of merged) {
-    if (!activeKeys.has(m.mergeInto)) problems.push(`Items ${m.key}: Merge into ${m.mergeInto}, which is not an item being imported`);
-    else mergeNotes.set(m.mergeInto, [...(mergeNotes.get(m.mergeInto) ?? []), `Also listed in ${m.source}${m.notes ? ` (${m.notes})` : ""}`]);
+    if (!activeKeys.has(m.mergeInto)) problems.push(`Equipos ${m.key}: Unir a ${m.mergeInto}, que no es un equipo que se esté importando`);
+    else mergeNotes.set(m.mergeInto, [...(mergeNotes.get(m.mergeInto) ?? []), `También figura en ${m.source}${m.notes ? ` (${m.notes})` : ""}`]);
   }
 
   const dbCategories = new Map((await db.category.findMany()).map((c) => [norm(c.name), c]));
@@ -183,8 +217,8 @@ export async function loadReview(review: Review, opts: LoadOptions = {}): Promis
   const dbServiceNames = new Set((await db.service.findMany({ select: { name: true } })).map((s) => norm(s.name)));
   const contractRef = (name: string, where: string) => {
     const n = serviceNames.get(norm(name)) ?? 0;
-    if (n === 0 && !dbServiceNames.has(norm(name))) problems.push(`${where}: contract "${name}" is not in the Services sheet`);
-    if (n > 1) problems.push(`${where}: contract "${name}" matches ${n} services; make the names unique`);
+    if (n === 0 && !dbServiceNames.has(norm(name))) problems.push(`${where}: el contrato "${name}" no está en la hoja Servicios`);
+    if (n > 1) problems.push(`${where}: el contrato "${name}" coincide con ${n} servicios; use nombres únicos`);
   };
 
   const serials = new Map<string, string>();
@@ -192,45 +226,45 @@ export async function loadReview(review: Review, opts: LoadOptions = {}): Promis
     (await db.item.findMany({ where: { serialNumber: { not: null } }, select: { serialNumber: true } })).map((i) => i.serialNumber!),
   );
   for (const i of active) {
-    const where = `Items ${i.key}`;
-    if (!IMPORT_CATEGORIES[i.category] && !dbCategories.has(norm(i.category))) problems.push(`${where}: unknown category "${i.category}"`);
-    if (!i.branch) problems.push(`${where}: branch is empty`);
-    if (i.ownership && !OWNERSHIP[norm(i.ownership)]) problems.push(`${where}: ownership "${i.ownership}" should be Owned, Leased or Outsourced`);
+    const where = `Equipos ${i.key}`;
+    if (!importCategory(i.category) && !dbCategories.has(norm(i.category))) problems.push(`${where}: categoría desconocida "${i.category}"`);
+    if (!i.branch) problems.push(`${where}: la sucursal está vacía`);
+    if (i.ownership && !OWNERSHIP[norm(i.ownership)]) problems.push(`${where}: la propiedad "${i.ownership}" debe ser Propio, Arrendado o Tercerizado`);
     if (i.contract) contractRef(i.contract, where);
     if (i.serial) {
-      if (serials.has(i.serial)) problems.push(`${where}: serial ${i.serial} is also on ${serials.get(i.serial)}`);
-      if (dbSerials.has(i.serial)) problems.push(`${where}: serial ${i.serial} is already in the database`);
+      if (serials.has(i.serial)) problems.push(`${where}: la serie ${i.serial} también está en ${serials.get(i.serial)}`);
+      if (dbSerials.has(i.serial)) problems.push(`${where}: la serie ${i.serial} ya está en la base de datos`);
       serials.set(i.serial, i.key);
     }
     const form = itemSchema.safeParse(itemForm(i, { categoryId: "x" }));
     if (!form.success) problems.push(`${where}: ${zodMessage(form.error)}`);
 
     if (yes(i.retired)) {
-      if (i.attachTo) warnings.push(`${i.key} is retired, so it is not attached to ${i.attachTo}`);
+      if (i.attachTo) warnings.push(`${i.key} está dado de baja, así que no se vincula a ${i.attachTo}`);
       continue;
     }
     if (i.attachTo) {
       const parent = byKey.get(i.attachTo);
-      if (!parent || !activeKeys.has(i.attachTo)) problems.push(`${where}: Attach to ${i.attachTo}, which is not an item being imported`);
-      else if (parent.attachTo) problems.push(`${where}: ${i.attachTo} is itself attached to something; attach to the PC instead`);
+      if (!parent || !activeKeys.has(i.attachTo)) problems.push(`${where}: Vincular a ${i.attachTo}, que no es un equipo que se esté importando`);
+      else if (parent.attachTo) problems.push(`${where}: ${i.attachTo} ya está vinculado a otro; vincúlelo al PC`);
       continue; // follows its parent
     }
     const h = holderOf(i.holder);
-    if (h === undefined || h === null) problems.push(`${where}: holder "${i.holder}" has no match in the Holders sheet`);
+    if (h === undefined || h === null) problems.push(`${where}: el responsable "${i.holder}" no tiene correspondencia en la hoja Responsables`);
   }
 
   // ----- Services -----
   for (const s of activeServices) {
-    const where = `Services ${s.key} (${s.name})`;
-    if (!SERVICE_TYPES.includes(s.type as ServiceType)) problems.push(`${where}: unknown type "${s.type}"`);
-    if (!serviceStatus(s.status)) problems.push(`${where}: unknown status "${s.status}"`);
+    const where = `Servicios ${s.key} (${s.name})`;
+    if (!SERVICE_TYPES.includes(s.type as ServiceType)) problems.push(`${where}: tipo desconocido "${s.type}"`);
+    if (!serviceStatus(s.status)) problems.push(`${where}: estado desconocido "${s.status}"`);
     if (s.contract) {
       contractRef(s.contract, where);
       const parent = activeServices.find((p) => norm(p.name) === norm(s.contract));
-      if (parent?.contract) problems.push(`${where}: its contract "${s.contract}" is itself under a contract`);
+      if (parent?.contract) problems.push(`${where}: su contrato "${s.contract}" ya forma parte de otro contrato`);
     }
     const h = s.holder ? holderOf(s.holder) : null;
-    if (h && h.kind === "storage") warnings.push(`${where}: holder "${s.holder}" means nobody; imported without a holder`);
+    if (h && h.kind === "storage") warnings.push(`${where}: el responsable "${s.holder}" significa nadie; se importa sin responsable`);
     const form = serviceSchema.safeParse(serviceForm(s, {}));
     if (!form.success) problems.push(`${where}: ${zodMessage(form.error)}`);
   }
@@ -253,13 +287,15 @@ export async function loadReview(review: Review, opts: LoadOptions = {}): Promis
 
   // Categories
   const categories = new Map<string, string>();
+  // A name already in the database wins; otherwise reuse the category with the same prefix
+  // (so a database with the earlier English names keeps them), or create it.
   for (const name of new Set(active.map((i) => i.category))) {
     const existing = dbCategories.get(norm(name));
     if (existing) categories.set(norm(name), existing.id);
     else {
-      const prefix = IMPORT_CATEGORIES[name];
-      const byPrefix = await db.category.findUnique({ where: { prefix } });
-      const c = byPrefix ?? (await db.category.create({ data: { name, prefix } }));
+      const cat = importCategory(name)!;
+      const byPrefix = await db.category.findUnique({ where: { prefix: cat.prefix } });
+      const c = byPrefix ?? (await db.category.create({ data: cat }));
       categories.set(norm(name), c.id);
     }
   }
@@ -326,7 +362,7 @@ export async function loadReview(review: Review, opts: LoadOptions = {}): Promis
     const h = s.holder ? holderOf(s.holder) : null;
     const holderIds =
       h?.kind === "person" ? { personId: personIds.get(h.email)?.id } : h?.kind === "department" ? { departmentId: departments.get(norm(h.name)) } : {};
-    const notes = clean([s.notes, s.holder && !h ? `Person in charge (as written): ${s.holder}` : ""].filter(Boolean).join(" · "));
+    const notes = clean([s.notes, s.holder && !h ? `Responsable (según la hoja): ${s.holder}` : ""].filter(Boolean).join(" · "));
     const input = serviceSchema.parse({
       ...serviceForm(
         { ...s, notes },
@@ -339,7 +375,7 @@ export async function loadReview(review: Review, opts: LoadOptions = {}): Promis
         },
       ),
     });
-    const svc = await createService(input, userId, "IMPORTED", serviceStatus(s.status)!, `Imported from ${s.source}`);
+    const svc = await createService(input, userId, "IMPORTED", serviceStatus(s.status)!, `Importado desde ${s.source}`);
     serviceIds.set(norm(s.name), svc.id);
     servicesByType[s.type] = (servicesByType[s.type] ?? 0) + 1;
     if (svc.status !== "CANCELLED") monthly += monthlyCents(svc) ?? 0;
@@ -360,7 +396,7 @@ export async function loadReview(review: Review, opts: LoadOptions = {}): Promis
         contractId: i.contract ? serviceIds.get(norm(i.contract)) : undefined,
       }),
     );
-    const notes = [`Imported from ${i.source}`, i.notes, ...(mergeNotes.get(i.key) ?? [])].filter(Boolean).join(". ");
+    const notes = [`Importado desde ${i.source}`, i.notes, ...(mergeNotes.get(i.key) ?? [])].filter(Boolean).join(". ");
     const item = await createItem(input, userId, { type: "IMPORTED", occurredAt: at, notes });
     itemIds.set(i.key, item.id);
     itemsByCategory[i.category] = (itemsByCategory[i.category] ?? 0) + 1;
@@ -386,7 +422,7 @@ export async function loadReview(review: Review, opts: LoadOptions = {}): Promis
     const parentId = itemIds.get(i.attachTo)!;
     const parent = await db.item.findUniqueOrThrow({ where: { id: parentId } });
     if (parent.status === "RETIRED") {
-      warnings.push(`${i.key} not attached: ${i.attachTo} is retired`);
+      warnings.push(`${i.key} no se vinculó: ${i.attachTo} está dado de baja`);
       continue;
     }
     await attachItem(itemIds.get(i.key)!, { parentId, occurredAt: at }, userId);

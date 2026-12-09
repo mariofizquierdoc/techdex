@@ -17,13 +17,16 @@ export type NamedRow = { id: string; name: string; count: number; inUse: boolean
  */
 export function NamedList({
   noun,
+  gender,
   countLabel,
   rows,
   saveAction,
   deleteAction,
 }: {
-  /** Singular, lower case: "branch". */
+  /** Singular, lower case: "sucursal". */
   noun: string;
+  /** Grammatical gender of the noun, for "este/esta". */
+  gender: "m" | "f";
   countLabel: string;
   rows: NamedRow[];
   saveAction: (id: string | null, prev: ActionState, formData: FormData) => Promise<ActionState>;
@@ -31,22 +34,22 @@ export function NamedList({
 }) {
   const dialog = (row?: NamedRow) => (
     <ActionDialog
-      title={row ? `Rename ${noun}` : `Add ${noun}`}
+      title={row ? `Cambiar nombre: ${noun}` : `Agregar ${noun}`}
       trigger={
         row ? (
-          <Button variant="ghost" size="icon-sm" aria-label={`Rename ${row.name}`}>
+          <Button variant="ghost" size="icon-sm" aria-label={`Cambiar nombre de ${row.name}`}>
             <PencilIcon />
           </Button>
         ) : (
           <Button>
-            <PlusIcon /> Add {noun}
+            <PlusIcon /> Agregar {noun}
           </Button>
         )
       }
       action={saveAction.bind(null, row?.id ?? null)}
     >
       {(s) => (
-        <Field label="Name *" htmlFor="name" error={s.fieldErrors?.name}>
+        <Field label="Nombre *" htmlFor="name" error={s.fieldErrors?.name}>
           <Input id="name" name="name" defaultValue={row?.name} required autoFocus />
         </Field>
       )}
@@ -60,7 +63,7 @@ export function NamedList({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Name</TableHead>
+              <TableHead>Nombre</TableHead>
               <TableHead className="text-right">{countLabel}</TableHead>
               <TableHead className="w-0" />
             </TableRow>
@@ -69,7 +72,7 @@ export function NamedList({
             {rows.length === 0 && (
               <TableRow>
                 <TableCell colSpan={3} className="h-24 text-center text-muted-foreground">
-                  Nothing here yet.
+                  Aún no hay nada aquí.
                 </TableCell>
               </TableRow>
             )}
@@ -81,17 +84,17 @@ export function NamedList({
                   <div className="flex justify-end gap-1">
                     {dialog(r)}
                     {r.inUse ? (
-                      <Button variant="ghost" size="icon-sm" disabled title="In use; rename it instead">
+                      <Button variant="ghost" size="icon-sm" disabled title="En uso; cámbiele el nombre en su lugar">
                         <Trash2Icon />
                       </Button>
                     ) : (
                       <ConfirmAction
-                        title={`Delete "${r.name}"?`}
-                        description={`Nothing uses this ${noun}; it will be removed.`}
-                        confirmLabel="Delete"
+                        title={`¿Eliminar "${r.name}"?`}
+                        description={`Nada usa ${gender === "f" ? "esta" : "este"} ${noun}; se eliminará.`}
+                        confirmLabel="Eliminar"
                         action={() => deleteAction(r.id)}
                         trigger={
-                          <Button variant="ghost" size="icon-sm" aria-label={`Delete ${r.name}`}>
+                          <Button variant="ghost" size="icon-sm" aria-label={`Eliminar ${r.name}`}>
                             <Trash2Icon />
                           </Button>
                         }

@@ -13,7 +13,7 @@ export async function loginAction(_prev: string | undefined, formData: FormData)
   } catch (e) {
     // signIn redirects by throwing; only swallow genuine auth failures.
     if (e instanceof AuthError) {
-      return e.type === "CredentialsSignin" ? "Wrong email or password." : "Sign-in failed. Try again.";
+      return e.type === "CredentialsSignin" ? "Correo o contraseña incorrectos." : "No se pudo iniciar sesión. Inténtelo de nuevo.";
     }
     throw e;
   }

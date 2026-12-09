@@ -16,7 +16,7 @@ import { Timeline } from "../../items/[id]/timeline";
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const p = await db.person.findUnique({ where: { id }, select: { name: true } });
-  return { title: p?.name ?? "Person" };
+  return { title: p?.name ?? "Persona" };
 }
 
 export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
@@ -44,11 +44,11 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
     <div className="grid gap-6">
       <div>
         <Link href="/people" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeftIcon className="size-4" /> All people
+          <ArrowLeftIcon className="size-4" /> Todas las personas
         </Link>
         <div className="mt-2 flex items-center gap-2">
           <h1 className="text-2xl font-semibold tracking-tight">{person.name}</h1>
-          {!person.active && <Badge variant="outline">Inactive</Badge>}
+          {!person.active && <Badge variant="outline">Inactiva</Badge>}
         </div>
         <p className="text-muted-foreground">
           {[person.jobTitle, person.department?.name, person.branch?.name, person.email].filter(Boolean).join(" · ")}
@@ -58,19 +58,19 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
       <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
         <Card>
           <CardHeader>
-            <CardTitle>Currently holding ({holding.length})</CardTitle>
+            <CardTitle>Equipos a cargo ({holding.length})</CardTitle>
           </CardHeader>
           <CardContent>
             {holding.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No items assigned.</p>
+              <p className="text-sm text-muted-foreground">No tiene equipos asignados.</p>
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Asset tag</TableHead>
-                    <TableHead>Item</TableHead>
-                    <TableHead>Position</TableHead>
-                    <TableHead>Status</TableHead>
+                    <TableHead>Código</TableHead>
+                    <TableHead>Equipo</TableHead>
+                    <TableHead>Cargo</TableHead>
+                    <TableHead>Estado</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -99,7 +99,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
 
         <Card className="lg:row-span-2">
           <CardHeader>
-            <CardTitle>History</CardTitle>
+            <CardTitle>Historial</CardTitle>
           </CardHeader>
           <CardContent>
             <Timeline events={person.events.map((e) => toTimelineEvent(e, { withItem: true, linkPerson: false }))} />
@@ -108,18 +108,18 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
 
         <Card>
           <CardHeader>
-            <CardTitle>Past assignments ({past.length})</CardTitle>
+            <CardTitle>Asignaciones anteriores ({past.length})</CardTitle>
           </CardHeader>
           <CardContent>
             {past.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No past assignments.</p>
+              <p className="text-sm text-muted-foreground">Sin asignaciones anteriores.</p>
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Asset tag</TableHead>
-                    <TableHead>Period</TableHead>
-                    <TableHead>Position</TableHead>
+                    <TableHead>Código</TableHead>
+                    <TableHead>Periodo</TableHead>
+                    <TableHead>Cargo</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -145,7 +145,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         {person.services.length > 0 && (
           <Card>
             <CardHeader>
-              <CardTitle>Services held ({person.services.length})</CardTitle>
+              <CardTitle>Servicios a cargo ({person.services.length})</CardTitle>
             </CardHeader>
             <CardContent>
               <ul className="grid gap-2 text-sm">

@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { formatDate } from "@/lib/format";
 import { CreateUserDialog, DeleteUserButton, ResetPasswordDialog, RoleSelect } from "./user-controls";
 
-export const metadata = { title: "Users" };
+export const metadata = { title: "Usuarios" };
 
 export default async function UsersPage() {
   const me = await requireUser();
@@ -19,8 +19,8 @@ export default async function UsersPage() {
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Users</h1>
-          <p className="text-sm text-muted-foreground">Who can sign in. Admins can edit; viewers are read-only.</p>
+          <h1 className="text-2xl font-semibold tracking-tight">Usuarios</h1>
+          <p className="text-sm text-muted-foreground">Quién puede iniciar sesión. Los administradores pueden editar; los lectores solo pueden ver.</p>
         </div>
         <CreateUserDialog />
       </div>
@@ -28,10 +28,10 @@ export default async function UsersPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Email</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead>Created</TableHead>
+              <TableHead>Nombre</TableHead>
+              <TableHead>Correo</TableHead>
+              <TableHead>Rol</TableHead>
+              <TableHead>Creado</TableHead>
               <TableHead className="w-0" />
             </TableRow>
           </TableHeader>
@@ -40,7 +40,7 @@ export default async function UsersPage() {
               <TableRow key={u.id}>
                 <TableCell className="font-medium">
                   {u.name}
-                  {u.id === me.id && <span className="ml-1.5 text-xs text-muted-foreground">(you)</span>}
+                  {u.id === me.id && <span className="ml-1.5 text-xs text-muted-foreground">(usted)</span>}
                 </TableCell>
                 <TableCell>{u.email}</TableCell>
                 <TableCell>

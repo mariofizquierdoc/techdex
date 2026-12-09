@@ -20,7 +20,7 @@ export function ConfirmAction({
   trigger,
   title,
   description,
-  confirmLabel = "Confirm",
+  confirmLabel = "Confirmar",
   action,
 }: {
   trigger: React.ReactNode;
@@ -40,14 +40,14 @@ export function ConfirmAction({
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>Cancelar</AlertDialogCancel>
           <AlertDialogAction
             disabled={pending}
             onClick={() =>
               startTransition(async () => {
                 const res = await action();
                 if (res?.error) toast.error(res.error);
-                else if (res?.ok) toast.success(res.message ?? "Done");
+                else if (res?.ok) toast.success(res.message ?? "Listo");
               })
             }
           >

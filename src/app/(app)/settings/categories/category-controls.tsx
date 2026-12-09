@@ -13,15 +13,15 @@ type Category = { id: string; name: string; prefix: string };
 export function CategoryDialog({ category }: { category?: Category }) {
   return (
     <ActionDialog
-      title={category ? "Edit category" : "Add category"}
+      title={category ? "Editar categoría" : "Agregar categoría"}
       trigger={
         category ? (
-          <Button variant="ghost" size="icon-sm" aria-label={`Edit ${category.name}`}>
+          <Button variant="ghost" size="icon-sm" aria-label={`Editar ${category.name}`}>
             <PencilIcon />
           </Button>
         ) : (
           <Button>
-            <PlusIcon /> Add category
+            <PlusIcon /> Agregar categoría
           </Button>
         )
       }
@@ -29,14 +29,14 @@ export function CategoryDialog({ category }: { category?: Category }) {
     >
       {(s) => (
         <>
-          <Field label="Name *" htmlFor="name" error={s.fieldErrors?.name}>
+          <Field label="Nombre *" htmlFor="name" error={s.fieldErrors?.name}>
             <Input id="name" name="name" defaultValue={category?.name} required autoFocus />
           </Field>
           <Field
-            label="Asset tag prefix *"
+            label="Prefijo del código *"
             htmlFor="prefix"
             error={s.fieldErrors?.prefix}
-            hint="New items get tags like PREFIX-0001. Changing it doesn't rename existing tags."
+            hint="Los equipos nuevos reciben códigos como PREFIJO-0001. Cambiarlo no renombra los códigos existentes."
           >
             <Input id="prefix" name="prefix" defaultValue={category?.prefix} required maxLength={5} className="w-32 font-mono uppercase" />
           </Field>
@@ -49,19 +49,19 @@ export function CategoryDialog({ category }: { category?: Category }) {
 export function DeleteCategoryButton({ category, disabled }: { category: Category; disabled: boolean }) {
   if (disabled) {
     return (
-      <Button variant="ghost" size="icon-sm" disabled title="In use by items">
+      <Button variant="ghost" size="icon-sm" disabled title="En uso por equipos">
         <Trash2Icon />
       </Button>
     );
   }
   return (
     <ConfirmAction
-      title={`Delete "${category.name}"?`}
-      description="This category has no items and will be removed."
-      confirmLabel="Delete"
+      title={`¿Eliminar "${category.name}"?`}
+      description="Esta categoría no tiene equipos y se eliminará."
+      confirmLabel="Eliminar"
       action={() => deleteCategoryAction(category.id)}
       trigger={
-        <Button variant="ghost" size="icon-sm" aria-label={`Delete ${category.name}`}>
+        <Button variant="ghost" size="icon-sm" aria-label={`Eliminar ${category.name}`}>
           <Trash2Icon />
         </Button>
       }

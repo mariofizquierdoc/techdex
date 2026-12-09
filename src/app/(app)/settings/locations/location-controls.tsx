@@ -14,15 +14,15 @@ type LocationRef = { id: string; name: string; branchId: string };
 export function LocationDialog({ location, branches }: { location?: LocationRef; branches: { id: string; name: string }[] }) {
   return (
     <ActionDialog
-      title={location ? "Edit location" : "Add location"}
+      title={location ? "Editar ubicación" : "Agregar ubicación"}
       trigger={
         location ? (
-          <Button variant="ghost" size="icon-sm" aria-label={`Edit ${location.name}`}>
+          <Button variant="ghost" size="icon-sm" aria-label={`Editar ${location.name}`}>
             <PencilIcon />
           </Button>
         ) : (
           <Button>
-            <PlusIcon /> Add location
+            <PlusIcon /> Agregar ubicación
           </Button>
         )
       }
@@ -30,10 +30,10 @@ export function LocationDialog({ location, branches }: { location?: LocationRef;
     >
       {(s) => (
         <>
-          <Field label="Branch *" htmlFor="branchId" error={s.fieldErrors?.branchId}>
+          <Field label="Sucursal *" htmlFor="branchId" error={s.fieldErrors?.branchId}>
             <Select name="branchId" defaultValue={location?.branchId}>
               <SelectTrigger id="branchId" className="w-full">
-                <SelectValue placeholder={branches.length ? "Choose a branch" : "Add a branch first"} />
+                <SelectValue placeholder={branches.length ? "Elija una sucursal" : "Agregue primero una sucursal"} />
               </SelectTrigger>
               <SelectContent>
                 {branches.map((b) => (
@@ -44,7 +44,7 @@ export function LocationDialog({ location, branches }: { location?: LocationRef;
               </SelectContent>
             </Select>
           </Field>
-          <Field label="Name *" htmlFor="name" error={s.fieldErrors?.name}>
+          <Field label="Nombre *" htmlFor="name" error={s.fieldErrors?.name}>
             <Input id="name" name="name" defaultValue={location?.name} required autoFocus />
           </Field>
         </>
@@ -56,19 +56,19 @@ export function LocationDialog({ location, branches }: { location?: LocationRef;
 export function DeleteLocationButton({ location, disabled }: { location: LocationRef; disabled: boolean }) {
   if (disabled) {
     return (
-      <Button variant="ghost" size="icon-sm" disabled title="In use by items or their history">
+      <Button variant="ghost" size="icon-sm" disabled title="En uso por equipos o su historial">
         <Trash2Icon />
       </Button>
     );
   }
   return (
     <ConfirmAction
-      title={`Delete "${location.name}"?`}
-      description="No items or history use this location; it will be removed."
-      confirmLabel="Delete"
+      title={`¿Eliminar "${location.name}"?`}
+      description="Ningún equipo ni historial usa esta ubicación; se eliminará."
+      confirmLabel="Eliminar"
       action={() => deleteLocationAction(location.id)}
       trigger={
-        <Button variant="ghost" size="icon-sm" aria-label={`Delete ${location.name}`}>
+        <Button variant="ghost" size="icon-sm" aria-label={`Eliminar ${location.name}`}>
           <Trash2Icon />
         </Button>
       }

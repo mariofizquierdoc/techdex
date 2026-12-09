@@ -22,7 +22,7 @@ type PersonRef = {
 export function PersonDialog({ person, departments, branches }: { person?: PersonRef; departments: Option[]; branches: Option[] }) {
   return (
     <ActionDialog
-      title={person ? "Edit person" : "Add person"}
+      title={person ? "Editar persona" : "Agregar persona"}
       trigger={
         person ? (
           <Button variant="ghost" size="icon-sm" aria-label={`Edit ${person.name}`}>
@@ -30,29 +30,29 @@ export function PersonDialog({ person, departments, branches }: { person?: Perso
           </Button>
         ) : (
           <Button>
-            <PlusIcon /> Add person
+            <PlusIcon /> Agregar persona
           </Button>
         )
       }
       action={savePersonAction.bind(null, person?.id ?? null)}
-      submitLabel={person ? "Save" : "Add person"}
+      submitLabel={person ? "Guardar" : "Agregar persona"}
     >
       {(s) => (
         <>
-          <Field label="Name *" htmlFor="name" error={s.fieldErrors?.name}>
+          <Field label="Nombre *" htmlFor="name" error={s.fieldErrors?.name}>
             <Input id="name" name="name" defaultValue={person?.name} required autoFocus />
           </Field>
-          <Field label="Email *" htmlFor="email" error={s.fieldErrors?.email}>
+          <Field label="Correo *" htmlFor="email" error={s.fieldErrors?.email}>
             <Input id="email" name="email" type="email" defaultValue={person?.email} required />
           </Field>
-          <Field label="Job title" htmlFor="jobTitle" error={s.fieldErrors?.jobTitle} hint="Copied onto each new assignment">
-            <Input id="jobTitle" name="jobTitle" defaultValue={person?.jobTitle ?? ""} placeholder="Designer" />
+          <Field label="Cargo" htmlFor="jobTitle" error={s.fieldErrors?.jobTitle} hint="Se copia en cada nueva asignación">
+            <Input id="jobTitle" name="jobTitle" defaultValue={person?.jobTitle ?? ""} placeholder="Diseñador" />
           </Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Department" htmlFor="departmentId" error={s.fieldErrors?.departmentId}>
+            <Field label="Departamento" htmlFor="departmentId" error={s.fieldErrors?.departmentId}>
               <OptionalSelect id="departmentId" name="departmentId" options={departments} defaultValue={person?.departmentId} />
             </Field>
-            <Field label="Branch" htmlFor="branchId" error={s.fieldErrors?.branchId}>
+            <Field label="Sucursal" htmlFor="branchId" error={s.fieldErrors?.branchId}>
               <OptionalSelect id="branchId" name="branchId" options={branches} defaultValue={person?.branchId} />
             </Field>
           </div>
@@ -68,14 +68,14 @@ export function ToggleActiveButton({ person }: { person: { id: string; name: str
       title={person.active ? `Deactivate ${person.name}?` : `Reactivate ${person.name}?`}
       description={
         person.active
-          ? "Inactive people keep their history but can't receive items. Use this when someone leaves."
-          : "They will be able to receive items again."
+          ? "Las personas inactivas conservan su historial pero no pueden recibir equipos. Úselo cuando alguien deja la empresa."
+          : "Podrá volver a recibir equipos."
       }
-      confirmLabel={person.active ? "Deactivate" : "Reactivate"}
+      confirmLabel={person.active ? "Desactivar" : "Reactivar"}
       action={() => setPersonActiveAction(person.id, !person.active)}
       trigger={
         <Button variant="ghost" size="sm">
-          {person.active ? "Deactivate" : "Reactivate"}
+          {person.active ? "Desactivar" : "Reactivar"}
         </Button>
       }
     />

@@ -25,34 +25,34 @@ export const renewalState = (renewsAt: Date | null | undefined, now = new Date()
 
 async function getServiceOrThrow(tx: Tx, id: string) {
   const service = await tx.service.findUnique({ where: { id } });
-  if (!service) throw new DomainError("Service not found");
+  if (!service) throw new DomainError("Servicio no encontrado");
   return service;
 }
 
 function assertNotCancelled(s: Service) {
-  if (s.status === "CANCELLED") throw new DomainError("This service is cancelled and can't be changed");
+  if (s.status === "CANCELLED") throw new DomainError("Este servicio está cancelado y no se puede modificar");
 }
 
 async function assertHolder(tx: Tx, personId?: string, departmentId?: string) {
-  if (personId && departmentId) throw new DomainError("Choose a person or a department, not both");
+  if (personId && departmentId) throw new DomainError("Elija una persona o un departamento, no ambos");
   if (personId) {
     const p = await tx.person.findUnique({ where: { id: personId } });
-    if (!p) throw new DomainError("Person not found");
-    if (!p.active) throw new DomainError(`${p.name} is inactive`);
+    if (!p) throw new DomainError("Persona no encontrada");
+    if (!p.active) throw new DomainError(`${p.name} está inactiva`);
   }
   if (departmentId && !(await tx.department.findUnique({ where: { id: departmentId } }))) {
-    throw new DomainError("Department not found");
+    throw new DomainError("Departamento no encontrado");
   }
 }
 
 /** A contract can't be its own parent or a child of one of its children (one level only). */
 async function assertParent(tx: Tx, serviceId: string | null, parentId: string | undefined) {
   if (!parentId) return;
-  if (parentId === serviceId) throw new DomainError("A service can't belong to itself");
+  if (parentId === serviceId) throw new DomainError("Un servicio no puede pertenecer a sí mismo");
   const parent = await getServiceOrThrow(tx, parentId);
-  if (parent.parentId) throw new DomainError(`${parent.name} is itself part of a contract`);
+  if (parent.parentId) throw new DomainError(`${parent.name} ya forma parte de un contrato`);
   if (serviceId && (await tx.service.count({ where: { parentId: serviceId } }))) {
-    throw new DomainError("This service has its own lines or items and can't be placed under a contract");
+    throw new DomainError("Este servicio tiene sus propias líneas o equipos y no puede ubicarse dentro de un contrato");
   }
 }
 
@@ -131,7 +131,7 @@ export async function changeServiceHolder(id: string, input: ServiceHolderInput,
     await assertHolder(tx, input.personId, input.departmentId);
     const personId = input.personId ?? null;
     const departmentId = input.departmentId ?? null;
-    if (s.personId === personId && s.departmentId === departmentId) throw new DomainError("That is already the holder");
+    if (s.personId === personId && s.departmentId === departmentId) throw new DomainError("Ese ya es el responsable");
     await tx.serviceEvent.create({
       data: { serviceId: id, type: "HOLDER_CHANGED", occurredAt: input.occurredAt, personId, departmentId, notes: input.notes ?? null, createdById: userId },
     });
@@ -146,7 +146,7 @@ export async function changeServiceCost(id: string, input: ServiceCostInput, use
     assertNotCancelled(s);
     const costCents = input.cost ?? null;
     const billingMonths = input.billingMonths ?? null;
-    if (s.costCents === costCents && s.billingMonths === billingMonths) throw new DomainError("The price is unchanged");
+    if (s.costCents === costCents && s.billingMonths === billingMonths) throw new DomainError("El precio no cambió");
     await tx.serviceEvent.create({
       data: { serviceId: id, type: "COST_CHANGED", occurredAt: input.occurredAt, costCents, billingMonths, notes: input.notes ?? null, createdById: userId },
     });
@@ -159,7 +159,7 @@ export async function renewService(id: string, input: ServiceRenewInput, userId:
   return db.$transaction(async (tx) => {
     const s = await getServiceOrThrow(tx, id);
     assertNotCancelled(s);
-    if (s.renewsAt && input.renewsAt <= s.renewsAt) throw new DomainError("The next renewal must be after the current one");
+    if (s.renewsAt && input.renewsAt <= s.renewsAt) throw new DomainError("La próxima renovación debe ser posterior a la actual");
     await tx.serviceEvent.create({
       data: { serviceId: id, type: "RENEWED", occurredAt: input.occurredAt, renewsAt: input.renewsAt, notes: input.notes ?? null, createdById: userId },
     });
@@ -172,7 +172,7 @@ export async function changeServiceStatus(id: string, input: ServiceStatusInput,
   return db.$transaction(async (tx) => {
     const s = await getServiceOrThrow(tx, id);
     assertNotCancelled(s);
-    if (s.status === input.toStatus) throw new DomainError("The service already has that status");
+    if (s.status === input.toStatus) throw new DomainError("El servicio ya tiene ese estado");
 
     const setStatus = async (svc: Service, to: ServiceStatus, notes: string | null) => {
       await tx.serviceEvent.create({
@@ -183,7 +183,7 @@ export async function changeServiceStatus(id: string, input: ServiceStatusInput,
 
     if (input.toStatus === "CANCELLED") {
       const children = await tx.service.findMany({ where: { parentId: id, status: { not: "CANCELLED" } } });
-      for (const child of children) await setStatus(child, "CANCELLED", `Contract ${s.name} cancelled`);
+      for (const child of children) await setStatus(child, "CANCELLED", `Contrato ${s.name} cancelado`);
     }
     return setStatus(s, input.toStatus, input.notes ?? null);
   });
@@ -204,8 +204,8 @@ async function serviceDeletionBlocker(tx: Tx | typeof db, id: string) {
     tx.service.count({ where: { parentId: id } }),
     tx.item.count({ where: { contractId: id } }),
   ]);
-  if (history > 0) return "This service has history and can't be deleted. Cancel it instead.";
-  if (children > 0 || items > 0) return "This contract still has lines or items under it.";
+  if (history > 0) return "Este servicio tiene historial y no se puede eliminar. Cancélelo en su lugar.";
+  if (children > 0 || items > 0) return "Este contrato aún tiene líneas o equipos asociados.";
   return null;
 }
 
@@ -227,6 +227,6 @@ export async function deleteService(id: string) {
 /** Vendors referenced by services can only be renamed. */
 export async function deleteVendor(vendorId: string) {
   const used = await db.service.count({ where: { vendorId } });
-  if (used > 0) throw new DomainError("Vendor is used by services and can't be deleted. Rename it instead.");
+  if (used > 0) throw new DomainError("El proveedor está en uso por servicios y no se puede eliminar. Cámbiele el nombre en su lugar.");
   await db.vendor.delete({ where: { id: vendorId } });
 }

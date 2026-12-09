@@ -28,7 +28,7 @@ export function NavLinks({ links, settings }: { links: NavLink[]; settings: NavL
       {settings.length > 0 && (
         <DropdownMenu>
           <DropdownMenuTrigger className={cn(linkClass(pathname.startsWith("/settings")), "inline-flex items-center gap-1 outline-none")}>
-            Settings <ChevronDownIcon className="size-3.5" />
+            Configuración <ChevronDownIcon className="size-3.5" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
             {settings.map((l) => (

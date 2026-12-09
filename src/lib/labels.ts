@@ -18,25 +18,25 @@ export const SERVICE_TYPES = [
 ] as const satisfies readonly ServiceType[];
 
 export const SERVICE_TYPE_LABEL: Record<ServiceType, string> = {
-  MOBILE_LINE: "Mobile line",
-  LANDLINE: "Landline",
-  PBX: "PBX contract",
-  INTERNET: "Internet link",
-  LICENSE: "Licence",
-  DOMAIN: "Domain",
-  SSL: "SSL certificate",
+  MOBILE_LINE: "Línea móvil",
+  LANDLINE: "Línea fija",
+  PBX: "Contrato PBX",
+  INTERNET: "Enlace de internet",
+  LICENSE: "Licencia",
+  DOMAIN: "Dominio",
+  SSL: "Certificado SSL",
   HOSTING: "Hosting",
-  PRINTER_LEASE: "Printer lease",
-  OTHER: "Other",
+  PRINTER_LEASE: "Arriendo de impresoras",
+  OTHER: "Otro",
 };
 
 export const SERVICE_STATUSES = ["ACTIVE", "TO_REPLACE", "TO_CANCEL", "CANCELLED"] as const satisfies readonly ServiceStatus[];
 
 export const SERVICE_STATUS_LABEL: Record<ServiceStatus, string> = {
-  ACTIVE: "Active",
-  TO_REPLACE: "To replace",
-  TO_CANCEL: "To cancel",
-  CANCELLED: "Cancelled",
+  ACTIVE: "Activo",
+  TO_REPLACE: "Por reponer",
+  TO_CANCEL: "Por dar de baja",
+  CANCELLED: "Cancelado",
 };
 
 export const SERVICE_STATUS_CLASS: Record<ServiceStatus, string> = {
@@ -47,42 +47,47 @@ export const SERVICE_STATUS_CLASS: Record<ServiceStatus, string> = {
 };
 
 export const SERVICE_EVENT_LABEL: Record<ServiceEventType, string> = {
-  CREATED: "Created",
-  IMPORTED: "Imported",
-  HOLDER_CHANGED: "Holder changed",
-  COST_CHANGED: "Price changed",
-  RENEWED: "Renewed",
-  STATUS_CHANGED: "Status changed",
-  NOTE: "Note",
+  CREATED: "Creado",
+  IMPORTED: "Importado",
+  HOLDER_CHANGED: "Cambio de responsable",
+  COST_CHANGED: "Cambio de precio",
+  RENEWED: "Renovado",
+  STATUS_CHANGED: "Cambio de estado",
+  NOTE: "Nota",
 };
 
 /** Billing period choices: months per period (0 = one-off). */
 export const BILLING_PERIODS: [number, string][] = [
-  [1, "Monthly"],
-  [3, "Quarterly"],
-  [12, "Yearly"],
-  [24, "Every 2 years"],
-  [36, "Every 3 years"],
-  [48, "Every 4 years"],
-  [0, "One-off"],
+  [1, "Mensual"],
+  [3, "Trimestral"],
+  [12, "Anual"],
+  [24, "Cada 2 años"],
+  [36, "Cada 3 años"],
+  [48, "Cada 4 años"],
+  [0, "Pago único"],
 ];
 
 export function billingLabel(months: number | null | undefined): string {
-  if (!months) return "One-off";
-  return BILLING_PERIODS.find(([m]) => m === months)?.[1] ?? `Every ${months} months`;
+  if (!months) return "Pago único";
+  return BILLING_PERIODS.find(([m]) => m === months)?.[1] ?? `Cada ${months} meses`;
 }
 
+export const ROLE_LABEL: Record<Role, string> = {
+  ADMIN: "Administrador",
+  VIEWER: "Lector",
+};
+
 export const OWNERSHIP_LABEL: Record<Ownership, string> = {
-  OWNED: "Owned",
-  LEASED: "Leased",
-  OUTSOURCED: "Outsourced",
+  OWNED: "Propio",
+  LEASED: "Arrendado",
+  OUTSOURCED: "Tercerizado",
 };
 
 export const STATUS_LABEL: Record<ItemStatus, string> = {
-  IN_USE: "In use",
-  IN_STORAGE: "In storage",
-  IN_REPAIR: "In repair",
-  RETIRED: "Retired",
+  IN_USE: "En uso",
+  IN_STORAGE: "En bodega",
+  IN_REPAIR: "En reparación",
+  RETIRED: "Dado de baja",
 };
 
 export const STATUS_CLASS: Record<ItemStatus, string> = {
@@ -93,16 +98,16 @@ export const STATUS_CLASS: Record<ItemStatus, string> = {
 };
 
 export const EVENT_LABEL: Record<EventType, string> = {
-  PURCHASED: "Purchased",
-  IMPORTED: "Imported",
-  ASSIGNED: "Assigned",
-  UNASSIGNED: "Returned",
-  MOVED: "Moved",
-  REPAIRED: "Repaired",
-  STATUS_CHANGED: "Status changed",
-  NOTE: "Note",
-  ATTACHED: "Attached",
-  DETACHED: "Detached",
+  PURCHASED: "Comprado",
+  IMPORTED: "Importado",
+  ASSIGNED: "Asignado",
+  UNASSIGNED: "Devuelto",
+  MOVED: "Movido",
+  REPAIRED: "Reparado",
+  STATUS_CHANGED: "Cambio de estado",
+  NOTE: "Nota",
+  ATTACHED: "Vinculado",
+  DETACHED: "Desvinculado",
 };
 
 /** "Guayaquil › Caja planta baja" — locations are only unique within their branch. */

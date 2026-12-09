@@ -38,13 +38,13 @@ type ServiceSummary = {
 
 function DateField({ error }: { error?: string[] }) {
   return (
-    <Field label="Date *" htmlFor="occurredAt" error={error} hint="When it actually happened">
+    <Field label="Fecha *" htmlFor="occurredAt" error={error} hint="Cuándo ocurrió realmente">
       <Input id="occurredAt" name="occurredAt" type="date" defaultValue={toDateInput(new Date())} required />
     </Field>
   );
 }
 
-function NotesField({ label = "Notes", error, required = false }: { label?: string; error?: string[]; required?: boolean }) {
+function NotesField({ label = "Notas", error, required = false }: { label?: string; error?: string[]; required?: boolean }) {
   return (
     <Field label={label} htmlFor="notes" error={error}>
       <Textarea id="notes" name="notes" rows={3} required={required} />
@@ -61,23 +61,23 @@ export function ServiceActions({ service, people, departments }: { service: Serv
       {!cancelled && (
         <>
           <ActionDialog
-            title="Change holder"
-            description="Leave both empty if nobody holds it now."
+            title="Cambiar responsable"
+            description="Deje ambos vacíos si nadie lo tiene ahora."
             trigger={
               <Button>
-                <UserCheckIcon /> Holder
+                <UserCheckIcon /> Responsable
               </Button>
             }
             action={changeHolderAction.bind(null, service.id)}
-            submitLabel="Save"
+            submitLabel="Guardar"
           >
             {(s) => (
               <>
-                <Field label="Person" htmlFor="personId" error={s.fieldErrors?.personId}>
-                  <OptionalSelect id="personId" name="personId" options={people} defaultValue={service.personId} noneLabel="Nobody" />
+                <Field label="Persona" htmlFor="personId" error={s.fieldErrors?.personId}>
+                  <OptionalSelect id="personId" name="personId" options={people} defaultValue={service.personId} noneLabel="Nadie" />
                 </Field>
-                <Field label="…or department" htmlFor="departmentId" error={s.fieldErrors?.departmentId}>
-                  <OptionalSelect id="departmentId" name="departmentId" options={departments} defaultValue={service.departmentId} noneLabel="Nobody" />
+                <Field label="…o departamento" htmlFor="departmentId" error={s.fieldErrors?.departmentId}>
+                  <OptionalSelect id="departmentId" name="departmentId" options={departments} defaultValue={service.departmentId} noneLabel="Nadie" />
                 </Field>
                 <DateField error={s.fieldErrors?.occurredAt} />
                 <NotesField error={s.fieldErrors?.notes} />
@@ -86,22 +86,22 @@ export function ServiceActions({ service, people, departments }: { service: Serv
           </ActionDialog>
 
           <ActionDialog
-            title="Change price"
+            title="Cambiar precio"
             trigger={
               <Button variant="outline">
-                <CircleDollarSignIcon /> Price
+                <CircleDollarSignIcon /> Precio
               </Button>
             }
             action={changeCostAction.bind(null, service.id)}
-            submitLabel="Save"
+            submitLabel="Guardar"
           >
             {(s) => (
               <>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Price" htmlFor="cost" error={s.fieldErrors?.cost} hint="Per billing period">
+                  <Field label="Precio" htmlFor="cost" error={s.fieldErrors?.cost} hint="Por periodo de facturación">
                     <Input id="cost" name="cost" inputMode="decimal" defaultValue={service.cost} />
                   </Field>
-                  <Field label="Billed" htmlFor="billingMonths" error={s.fieldErrors?.billingMonths}>
+                  <Field label="Facturación" htmlFor="billingMonths" error={s.fieldErrors?.billingMonths}>
                     <BillingSelect defaultValue={String(service.billingMonths ?? 0)} />
                   </Field>
                 </div>
@@ -112,18 +112,18 @@ export function ServiceActions({ service, people, departments }: { service: Serv
           </ActionDialog>
 
           <ActionDialog
-            title="Record renewal"
+            title="Registrar renovación"
             trigger={
               <Button variant="outline">
-                <CalendarSyncIcon /> Renew
+                <CalendarSyncIcon /> Renovar
               </Button>
             }
             action={renewServiceAction.bind(null, service.id)}
-            submitLabel="Save"
+            submitLabel="Guardar"
           >
             {(s) => (
               <>
-                <Field label="Next renewal *" htmlFor="renewsAt" error={s.fieldErrors?.renewsAt}>
+                <Field label="Próxima renovación *" htmlFor="renewsAt" error={s.fieldErrors?.renewsAt}>
                   <Input id="renewsAt" name="renewsAt" type="date" required />
                 </Field>
                 <DateField error={s.fieldErrors?.occurredAt} />
@@ -133,23 +133,23 @@ export function ServiceActions({ service, people, departments }: { service: Serv
           </ActionDialog>
 
           <ActionDialog
-            title="Change status"
+            title="Cambiar estado"
             description={
               service.hasChildren
-                ? "Cancelling a contract also cancels its active lines. Cancelled is final."
-                : "Cancelled is final; the service and its history are kept."
+                ? "Cancelar un contrato también cancela sus líneas activas. La cancelación es definitiva."
+                : "La cancelación es definitiva; el servicio y su historial se conservan."
             }
             trigger={
               <Button variant="outline">
-                <ArrowRightLeftIcon /> Status
+                <ArrowRightLeftIcon /> Estado
               </Button>
             }
             action={changeServiceStatusAction.bind(null, service.id)}
-            submitLabel="Update status"
+            submitLabel="Actualizar estado"
           >
             {(s) => (
               <>
-                <Field label="New status *" htmlFor="toStatus" error={s.fieldErrors?.toStatus}>
+                <Field label="Nuevo estado *" htmlFor="toStatus" error={s.fieldErrors?.toStatus}>
                   <Select name="toStatus" defaultValue={statusOptions[0]}>
                     <SelectTrigger id="toStatus" className="w-full">
                       <SelectValue />
@@ -172,37 +172,37 @@ export function ServiceActions({ service, people, departments }: { service: Serv
       )}
 
       <ActionDialog
-        title="Add note"
+        title="Agregar nota"
         trigger={
           <Button variant="outline">
-            <StickyNoteIcon /> Note
+            <StickyNoteIcon /> Nota
           </Button>
         }
         action={addServiceNoteAction.bind(null, service.id)}
-        submitLabel="Add note"
+        submitLabel="Agregar nota"
       >
         {(s) => (
           <>
             <DateField error={s.fieldErrors?.occurredAt} />
-            <NotesField label="Note *" required error={s.fieldErrors?.notes} />
+            <NotesField label="Nota *" required error={s.fieldErrors?.notes} />
           </>
         )}
       </ActionDialog>
 
       <Button variant="outline" asChild>
         <Link href={`/services/${service.id}/edit`}>
-          <PencilIcon /> Edit
+          <PencilIcon /> Editar
         </Link>
       </Button>
 
       {service.deletable && (
         <ConfirmAction
           title={`Delete ${service.name}?`}
-          description="Use this only for a service entered by mistake. Once it has history, cancel it instead."
-          confirmLabel="Delete"
+          description="Úselo solo para un servicio ingresado por error. Cuando tenga historial, cancélelo en su lugar."
+          confirmLabel="Eliminar"
           action={() => deleteServiceAction(service.id)}
           trigger={
-            <Button variant="destructive" size="icon" aria-label="Delete service" title="Delete service">
+            <Button variant="destructive" size="icon" aria-label="Eliminar servicio" title="Eliminar servicio">
               <Trash2Icon />
             </Button>
           }

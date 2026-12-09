@@ -1,16 +1,20 @@
 import { format } from "date-fns";
+import { es } from "date-fns/locale";
 
 /** "1234.5" -> 123450. Returns undefined for empty input. */
 export function toCents(value: string | undefined): number | undefined {
   if (value === undefined || value.trim() === "") return undefined;
   const n = Number(value.replace(",", "."));
-  if (!Number.isFinite(n) || n < 0) throw new Error("Invalid amount");
+  if (!Number.isFinite(n) || n < 0) throw new Error("Monto no válido");
   return Math.round(n * 100);
 }
 
+// Fixed locale so money reads "$1,234.56" on every server and browser.
+const USD = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+
 export function formatCents(cents: number | null | undefined): string {
   if (cents === null || cents === undefined) return "—";
-  return new Intl.NumberFormat(undefined, { style: "currency", currency: "USD" }).format(cents / 100);
+  return USD.format(cents / 100);
 }
 
 /** Parse an <input type="date"> value at local noon so it never shifts a day across timezones. */
@@ -26,5 +30,5 @@ export function toDateInput(date: Date | string | null | undefined): string {
 
 export function formatDate(date: Date | string | null | undefined): string {
   if (!date) return "—";
-  return format(new Date(date), "MMM d, yyyy");
+  return format(new Date(date), "d MMM yyyy", { locale: es });
 }

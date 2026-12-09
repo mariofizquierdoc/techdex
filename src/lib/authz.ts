@@ -3,7 +3,7 @@ import { auth } from "@/auth";
 import { db } from "./db";
 
 export class AuthzError extends Error {
-  constructor(message = "You don't have permission to do that") {
+  constructor(message = "No tiene permiso para hacer eso") {
     super(message);
     this.name = "AuthzError";
   }
@@ -13,8 +13,8 @@ export type CurrentUser = { id: string; name: string; email: string; role: Role 
 
 /** Pure check, unit-testable without a session. */
 export function assertAdmin(user: Pick<CurrentUser, "role"> | null | undefined): void {
-  if (!user) throw new AuthzError("You must be signed in");
-  if (user.role !== "ADMIN") throw new AuthzError("Only admins can make changes");
+  if (!user) throw new AuthzError("Debe iniciar sesión");
+  if (user.role !== "ADMIN") throw new AuthzError("Solo los administradores pueden hacer cambios");
 }
 
 /**
@@ -32,7 +32,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
 
 export async function requireUser(): Promise<CurrentUser> {
   const user = await getCurrentUser();
-  if (!user) throw new AuthzError("You must be signed in");
+  if (!user) throw new AuthzError("Debe iniciar sesión");
   return user;
 }
 

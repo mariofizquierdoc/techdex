@@ -42,7 +42,8 @@ export async function readWorkbook(path: string): Promise<Sheet[]> {
 
 // ---------- Tables (review workbook) ----------
 
-export type Column<T> = { key: keyof T & string; header: string; width?: number };
+/** `aliases`: older header texts still accepted when reading (e.g. the English ones). */
+export type Column<T> = { key: keyof T & string; header: string; aliases?: string[]; width?: number };
 
 /** Adds a sheet with a bold, frozen header row and filters. */
 export function addTable<T extends Record<string, string>>(wb: ExcelJS.Workbook, name: string, columns: Column<T>[], rows: T[]) {
@@ -54,18 +55,23 @@ export function addTable<T extends Record<string, string>>(wb: ExcelJS.Workbook,
   return ws;
 }
 
-/** Reads a table written by addTable, matching columns by header text so reordering is fine. */
-export function readTable<T extends Record<string, string>>(sheets: Sheet[], name: string, columns: Column<T>[]): T[] {
-  const sheet = sheets.find((s) => s.name.toLowerCase() === name.toLowerCase());
-  if (!sheet) throw new Error(`The review workbook has no "${name}" sheet`);
+/**
+ * Reads a table written by addTable, matching columns by header text so reordering is fine.
+ * `names`: the sheet name, then older names still accepted.
+ */
+export function readTable<T extends Record<string, string>>(sheets: Sheet[], names: string | string[], columns: Column<T>[]): T[] {
+  const [name, ...older] = Array.isArray(names) ? names : [names];
+  const sheet = [name, ...older].map((n) => sheets.find((s) => s.name.toLowerCase() === n.toLowerCase())).find(Boolean);
+  if (!sheet) throw new Error(`El libro de revisión no tiene la hoja "${name}"`);
   const [headerRow, ...dataRows] = [...sheet.rows.entries()].sort((a, b) => a[0] - b[0]);
   if (!headerRow) return [];
   const colOf = new Map(Object.entries(headerRow[1]).map(([col, text]) => [text.toLowerCase(), col]));
-  const missing = columns.filter((c) => !colOf.has(c.header.toLowerCase()));
-  if (missing.length) throw new Error(`Sheet "${name}" is missing columns: ${missing.map((c) => c.header).join(", ")}`);
+  const colFor = (c: Column<T>) => [c.header, ...(c.aliases ?? [])].map((h) => colOf.get(h.toLowerCase())).find(Boolean);
+  const missing = columns.filter((c) => !colFor(c));
+  if (missing.length) throw new Error(`A la hoja "${sheet.name}" le faltan columnas: ${missing.map((c) => c.header).join(", ")}`);
   return dataRows.map(([, cells]) => {
     const row = {} as Record<string, string>;
-    for (const c of columns) row[c.key] = clean(cells[colOf.get(c.header.toLowerCase())!] ?? "");
+    for (const c of columns) row[c.key] = clean(cells[colFor(c)!] ?? "");
     return row as T;
   });
 }

@@ -70,7 +70,7 @@ export function SubmitButton({
 }: React.ComponentProps<typeof Button> & { pending: boolean }) {
   return (
     <Button type="submit" disabled={pending} {...props}>
-      {pending ? "Saving…" : children}
+      {pending ? "Guardando…" : children}
     </Button>
   );
 }

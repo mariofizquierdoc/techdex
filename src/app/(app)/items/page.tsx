@@ -7,7 +7,7 @@ import { specsText } from "@/lib/specs";
 import { locationLabel, locationWithBranch } from "@/lib/labels";
 import { ItemsTable, type ItemRow } from "./items-table";
 
-export const metadata = { title: "Items" };
+export const metadata = { title: "Equipos" };
 
 export default async function ItemsPage() {
   const user = await requireUser();
@@ -54,13 +54,13 @@ export default async function ItemsPage() {
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Items</h1>
-          <p className="text-sm text-muted-foreground">{items.length} items in inventory</p>
+          <h1 className="text-2xl font-semibold tracking-tight">Equipos</h1>
+          <p className="text-sm text-muted-foreground">{items.length} equipos en el inventario</p>
         </div>
         {user.role === "ADMIN" && (
           <Button asChild>
             <Link href="/items/new">
-              <PlusIcon /> New item
+              <PlusIcon /> Nuevo equipo
             </Link>
           </Button>
         )}

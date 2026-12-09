@@ -14,34 +14,35 @@ async function main() {
   const admin = await db.user.upsert({
     where: { email: adminEmail },
     update: {},
-    create: { email: adminEmail, name: "Admin", role: "ADMIN", passwordHash: await bcrypt.hash(adminPassword, 10) },
+    create: { email: adminEmail, name: "Administrador", role: "ADMIN", passwordHash: await bcrypt.hash(adminPassword, 10) },
   });
   await db.user.upsert({
     where: { email: viewerEmail },
     update: {},
-    create: { email: viewerEmail, name: "Viewer", role: "VIEWER", passwordHash: await bcrypt.hash(viewerPassword, 10) },
+    create: { email: viewerEmail, name: "Lector", role: "VIEWER", passwordHash: await bcrypt.hash(viewerPassword, 10) },
   });
 
-  // Category name → asset tag prefix.
-  const categoryPrefixes: [string, string][] = [
-    ["Laptop", "LT"],
-    ["Desktop", "DT"],
-    ["Monitor", "MN"],
-    ["UPS / Regulator", "UP"],
-    ["Printer", "PR"],
-    ["Scanner", "SC"],
-    ["Phone", "PH"],
-    ["Tablet", "TB"],
-    ["Networking", "NW"],
-    ["CCTV / Security", "CC"],
-    ["Biometric", "BI"],
-    ["Peripheral", "PE"],
-    ["Other", "OT"],
+  // Asset tag prefix → category name. Upserted by prefix, so a database seeded
+  // with other names (e.g. the earlier English ones) keeps them.
+  const categoryNames: [string, string][] = [
+    ["LT", "Portátil"],
+    ["DT", "Escritorio"],
+    ["MN", "Monitor"],
+    ["UP", "UPS / Regulador"],
+    ["PR", "Impresora"],
+    ["SC", "Escáner"],
+    ["PH", "Teléfono"],
+    ["TB", "Tableta"],
+    ["NW", "Redes"],
+    ["CC", "CCTV / Seguridad"],
+    ["BI", "Biométrico"],
+    ["PE", "Periférico"],
+    ["OT", "Otro"],
   ];
   const categories: Record<string, string> = {};
-  for (const [name, prefix] of categoryPrefixes) {
-    const c = await db.category.upsert({ where: { name }, update: {}, create: { name, prefix } });
-    categories[name] = c.id;
+  for (const [prefix, name] of categoryNames) {
+    const c = await db.category.upsert({ where: { prefix }, update: {}, create: { name, prefix } });
+    categories[prefix] = c.id;
   }
 
   const branches: Record<string, string> = {};
@@ -50,11 +51,11 @@ async function main() {
   }
 
   const locationsByBranch: [string, string][] = [
-    ["Guayaquil", "HQ, floor 1"],
-    ["Guayaquil", "HQ, floor 2"],
-    ["Guayaquil", "Remote"],
-    ["Guayaquil", "Storeroom"],
-    ["Quito", "Office"],
+    ["Guayaquil", "Matriz, piso 1"],
+    ["Guayaquil", "Matriz, piso 2"],
+    ["Guayaquil", "Remoto"],
+    ["Guayaquil", "Bodega"],
+    ["Quito", "Oficina"],
   ];
   const loc: Record<string, string> = {};
   for (const [branch, name] of locationsByBranch) {
@@ -74,83 +75,83 @@ async function main() {
 
   // Sample data only on an empty inventory, so re-running the seed is safe.
   if ((await db.item.count()) > 0) {
-    console.log("Items already exist; skipped sample data.");
+    console.log("Ya existen equipos; se omitieron los datos de ejemplo.");
     return;
   }
 
   const [ana, ben, carla] = await Promise.all([
     db.person.create({
-      data: { name: "Ana Torres", email: "ana.torres@example.com", jobTitle: "Designer", departmentId: departments.Comercial, branchId: branches.Guayaquil },
+      data: { name: "Ana Torres", email: "ana.torres@example.com", jobTitle: "Diseñadora", departmentId: departments.Comercial, branchId: branches.Guayaquil },
     }),
     db.person.create({
-      data: { name: "Ben Okafor", email: "ben.okafor@example.com", jobTitle: "Backend Developer", departmentId: departments.Sistemas, branchId: branches.Guayaquil },
+      data: { name: "Ben Okafor", email: "ben.okafor@example.com", jobTitle: "Desarrollador backend", departmentId: departments.Sistemas, branchId: branches.Guayaquil },
     }),
     db.person.create({
-      data: { name: "Carla Nguyen", email: "carla.nguyen@example.com", jobTitle: "Accountant", departmentId: departments.Contabilidad, branchId: branches.Quito },
+      data: { name: "Carla Nguyen", email: "carla.nguyen@example.com", jobTitle: "Contadora", departmentId: departments.Contabilidad, branchId: branches.Quito },
     }),
   ]);
   const by = { createdById: admin.id };
 
-  // Laptop: bought, given to Ana, repaired, then moved to Ben.
+  // Portátil: comprado, entregado a Ana, reparado y luego pasado a Ben.
   const laptop = await db.item.create({
     data: {
       assetTag: "LT-0001",
       serialNumber: "5CG1234XYZ",
-      categoryId: categories.Laptop,
+      categoryId: categories.LT,
       brand: "Dell",
       model: "Latitude 5440",
-      description: "14\" business laptop",
-      specs: { CPU: "Intel Core i7-1365U", RAM: "16 GB", Storage: "512 GB SSD" },
-      condition: "Good, 8/10. New keyboard.",
+      description: "Portátil empresarial 14\"",
+      specs: { CPU: "Intel Core i7-1365U", RAM: "16 GB", Almacenamiento: "SSD 512 GB" },
+      condition: "Buena, 8/10. Teclado nuevo.",
       status: "IN_USE",
       purchasePriceCents: 129900,
       purchasedAt: day("2025-02-10"),
       invoiceNumber: "INV-2025-0117",
       warrantyExpiresAt: day("2027-02-10"),
-      locationId: loc["HQ, floor 2"],
+      locationId: loc["Matriz, piso 2"],
     },
   });
   const anaLaptop = await db.assignment.create({
-    data: { itemId: laptop.id, personId: ana.id, jobTitle: "Designer", locationId: loc["HQ, floor 1"], startedAt: day("2025-02-12"), endedAt: day("2026-03-01") },
+    data: { itemId: laptop.id, personId: ana.id, jobTitle: "Diseñadora", locationId: loc["Matriz, piso 1"], startedAt: day("2025-02-12"), endedAt: day("2026-03-01") },
   });
   const benLaptop = await db.assignment.create({
-    data: { itemId: laptop.id, personId: ben.id, jobTitle: "Backend Developer", locationId: loc["HQ, floor 2"], startedAt: day("2026-03-01") },
+    data: { itemId: laptop.id, personId: ben.id, jobTitle: "Desarrollador backend", locationId: loc["Matriz, piso 2"], startedAt: day("2026-03-01") },
   });
   await db.itemEvent.createMany({
     data: [
       { itemId: laptop.id, type: "PURCHASED", occurredAt: day("2025-02-10"), toStatus: "IN_STORAGE", ...by },
-      { itemId: laptop.id, type: "ASSIGNED", occurredAt: day("2025-02-12"), personId: ana.id, assignmentId: anaLaptop.id, locationId: loc["HQ, floor 1"], fromStatus: "IN_STORAGE", toStatus: "IN_USE", ...by },
-      { itemId: laptop.id, type: "STATUS_CHANGED", occurredAt: day("2025-09-03"), personId: ana.id, assignmentId: anaLaptop.id, notes: "Keyboard keys failing", fromStatus: "IN_USE", toStatus: "IN_REPAIR", ...by },
-      { itemId: laptop.id, type: "REPAIRED", occurredAt: day("2025-09-20"), personId: ana.id, assignmentId: anaLaptop.id, notes: "Keyboard replaced", costCents: 8900, fromStatus: "IN_REPAIR", toStatus: "IN_USE", ...by },
-      { itemId: laptop.id, type: "UNASSIGNED", occurredAt: day("2026-03-01"), personId: ana.id, assignmentId: anaLaptop.id, locationId: loc["HQ, floor 1"], notes: "Reassigned to Ben Okafor", ...by },
-      { itemId: laptop.id, type: "ASSIGNED", occurredAt: day("2026-03-01"), personId: ben.id, assignmentId: benLaptop.id, locationId: loc["HQ, floor 2"], ...by },
+      { itemId: laptop.id, type: "ASSIGNED", occurredAt: day("2025-02-12"), personId: ana.id, assignmentId: anaLaptop.id, locationId: loc["Matriz, piso 1"], fromStatus: "IN_STORAGE", toStatus: "IN_USE", ...by },
+      { itemId: laptop.id, type: "STATUS_CHANGED", occurredAt: day("2025-09-03"), personId: ana.id, assignmentId: anaLaptop.id, notes: "Fallan teclas del teclado", fromStatus: "IN_USE", toStatus: "IN_REPAIR", ...by },
+      { itemId: laptop.id, type: "REPAIRED", occurredAt: day("2025-09-20"), personId: ana.id, assignmentId: anaLaptop.id, notes: "Teclado reemplazado", costCents: 8900, fromStatus: "IN_REPAIR", toStatus: "IN_USE", ...by },
+      { itemId: laptop.id, type: "UNASSIGNED", occurredAt: day("2026-03-01"), personId: ana.id, assignmentId: anaLaptop.id, locationId: loc["Matriz, piso 1"], notes: "Reasignado a Ben Okafor", ...by },
+      { itemId: laptop.id, type: "ASSIGNED", occurredAt: day("2026-03-01"), personId: ben.id, assignmentId: benLaptop.id, locationId: loc["Matriz, piso 2"], ...by },
     ],
   });
 
   const monitor = await db.item.create({
     data: {
       assetTag: "MN-0001",
-      categoryId: categories.Monitor,
+      categoryId: categories.MN,
       brand: "LG",
       model: "27UL500",
-      description: "27\" 4K monitor",
-      specs: { Size: "27\"", Resolution: "3840×2160" },
-      condition: "Screen has a dead pixel in the corner",
+      description: "Monitor 4K de 27\"",
+      specs: { Tamaño: "27\"", Resolución: "3840×2160" },
+      condition: "La pantalla tiene un píxel muerto en la esquina",
       status: "IN_USE",
       purchasePriceCents: 32000,
       purchasedAt: day("2024-11-05"),
       warrantyExpiresAt: day("2027-01-15"),
-      locationId: loc.Remote,
+      locationId: loc.Remoto,
     },
   });
   const carlaMonitor = await db.assignment.create({
-    data: { itemId: monitor.id, personId: carla.id, jobTitle: "Accountant", locationId: loc.Remote, startedAt: day("2024-11-07") },
+    data: { itemId: monitor.id, personId: carla.id, jobTitle: "Contadora", locationId: loc.Remoto, startedAt: day("2024-11-07") },
   });
   await db.itemEvent.createMany({
     data: [
       { itemId: monitor.id, type: "PURCHASED", occurredAt: day("2024-11-05"), toStatus: "IN_STORAGE", ...by },
-      { itemId: monitor.id, type: "ASSIGNED", occurredAt: day("2024-11-07"), personId: carla.id, assignmentId: carlaMonitor.id, locationId: loc.Remote, fromStatus: "IN_STORAGE", toStatus: "IN_USE", ...by },
-      { itemId: monitor.id, type: "NOTE", occurredAt: day("2025-06-14"), personId: carla.id, assignmentId: carlaMonitor.id, notes: "Screen has a dead pixel in the corner", ...by },
+      { itemId: monitor.id, type: "ASSIGNED", occurredAt: day("2024-11-07"), personId: carla.id, assignmentId: carlaMonitor.id, locationId: loc.Remoto, fromStatus: "IN_STORAGE", toStatus: "IN_USE", ...by },
+      { itemId: monitor.id, type: "NOTE", occurredAt: day("2025-06-14"), personId: carla.id, assignmentId: carlaMonitor.id, notes: "La pantalla tiene un píxel muerto en la esquina", ...by },
     ],
   });
 
@@ -158,22 +159,22 @@ async function main() {
     data: {
       assetTag: "PH-0001",
       serialNumber: "F2LXK9ABC",
-      categoryId: categories.Phone,
+      categoryId: categories.PH,
       brand: "Apple",
       model: "iPhone 14",
-      description: "Company phone",
-      specs: { Storage: "128 GB" },
-      condition: "Screen not working",
+      description: "Teléfono de la empresa",
+      specs: { Almacenamiento: "128 GB" },
+      condition: "Pantalla no funciona",
       status: "IN_REPAIR",
       purchasePriceCents: 79900,
       purchasedAt: day("2025-05-20"),
       invoiceNumber: "PO-88213",
       warrantyExpiresAt: day("2026-05-20"),
-      locationId: loc.Storeroom,
+      locationId: loc.Bodega,
       events: {
         create: [
-          { type: "PURCHASED", occurredAt: day("2025-05-20"), locationId: loc.Storeroom, toStatus: "IN_STORAGE", ...by },
-          { type: "STATUS_CHANGED", occurredAt: day("2026-10-30"), notes: "Screen not working, sent to vendor", fromStatus: "IN_STORAGE", toStatus: "IN_REPAIR", ...by },
+          { type: "PURCHASED", occurredAt: day("2025-05-20"), locationId: loc.Bodega, toStatus: "IN_STORAGE", ...by },
+          { type: "STATUS_CHANGED", occurredAt: day("2026-10-30"), notes: "Pantalla no funciona, enviado al proveedor", fromStatus: "IN_STORAGE", toStatus: "IN_REPAIR", ...by },
         ],
       },
     },
@@ -182,17 +183,17 @@ async function main() {
   await db.item.create({
     data: {
       assetTag: "PE-0001",
-      categoryId: categories.Peripheral,
+      categoryId: categories.PE,
       brand: "Logitech",
       model: "MX Keys",
-      description: "Wireless keyboard",
-      condition: "Like new",
+      description: "Teclado inalámbrico",
+      condition: "Como nuevo",
       status: "IN_STORAGE",
       purchasePriceCents: 9999,
       purchasedAt: day("2026-08-01"),
-      locationId: loc.Storeroom,
+      locationId: loc.Bodega,
       events: {
-        create: [{ type: "PURCHASED", occurredAt: day("2026-08-01"), locationId: loc.Storeroom, notes: "Like new", toStatus: "IN_STORAGE", ...by }],
+        create: [{ type: "PURCHASED", occurredAt: day("2026-08-01"), locationId: loc.Bodega, notes: "Como nuevo", toStatus: "IN_STORAGE", ...by }],
       },
     },
   });
@@ -201,43 +202,43 @@ async function main() {
   const desktop = await db.item.create({
     data: {
       assetTag: "DT-0001",
-      categoryId: categories.Desktop,
+      categoryId: categories.DT,
       brand: "Lenovo",
       model: "ThinkCentre M920s",
-      description: "Cashier desktop",
-      specs: { CPU: "Intel Core i5-8500", RAM: "16 GB", Storage: "480 GB SSD", AnyDesk: "123456789" },
-      condition: "Good",
+      description: "PC de caja",
+      specs: { CPU: "Intel Core i5-8500", RAM: "16 GB", Almacenamiento: "SSD 480 GB", AnyDesk: "123456789" },
+      condition: "Buena",
       status: "IN_USE",
-      locationId: loc["HQ, floor 1"],
+      locationId: loc["Matriz, piso 1"],
     },
   });
   const deskMonitor = await db.item.create({
     data: {
       assetTag: "MN-0002",
-      categoryId: categories.Monitor,
+      categoryId: categories.MN,
       brand: "LG",
       model: "20MK400H",
-      description: "20\" monitor",
+      description: "Monitor de 20\"",
       status: "IN_USE",
-      locationId: loc["HQ, floor 1"],
+      locationId: loc["Matriz, piso 1"],
       attachedToId: desktop.id,
     },
   });
   for (const item of [desktop, deskMonitor]) {
     const a = await db.assignment.create({
-      data: { itemId: item.id, departmentId: departments.Caja, locationId: loc["HQ, floor 1"], startedAt: day("2025-07-01") },
+      data: { itemId: item.id, departmentId: departments.Caja, locationId: loc["Matriz, piso 1"], startedAt: day("2025-07-01") },
     });
     await db.itemEvent.createMany({
       data: [
         { itemId: item.id, type: "PURCHASED", occurredAt: day("2025-06-20"), toStatus: "IN_STORAGE", ...by },
-        { itemId: item.id, type: "ASSIGNED", occurredAt: day("2025-07-01"), assignmentId: a.id, locationId: loc["HQ, floor 1"], fromStatus: "IN_STORAGE", toStatus: "IN_USE", ...by },
+        { itemId: item.id, type: "ASSIGNED", occurredAt: day("2025-07-01"), assignmentId: a.id, locationId: loc["Matriz, piso 1"], fromStatus: "IN_STORAGE", toStatus: "IN_USE", ...by },
       ],
     });
   }
   await db.itemEvent.createMany({
     data: [
-      { itemId: deskMonitor.id, type: "ATTACHED", occurredAt: day("2025-07-01"), notes: "Attached to DT-0001", ...by },
-      { itemId: desktop.id, type: "ATTACHED", occurredAt: day("2025-07-01"), notes: "MN-0002 attached", ...by },
+      { itemId: deskMonitor.id, type: "ATTACHED", occurredAt: day("2025-07-01"), notes: "Vinculado a DT-0001", ...by },
+      { itemId: desktop.id, type: "ATTACHED", occurredAt: day("2025-07-01"), notes: "MN-0002 vinculado", ...by },
     ],
   });
 
@@ -265,12 +266,12 @@ async function main() {
     return svc;
   };
   const pbx = await service(
-    { type: "PBX", name: "PBX Guayaquil", identifier: "Contract 00000001", vendorId: vendors.CNT, branchId: branches.Guayaquil, costCents: 8091, billingMonths: 1 },
+    { type: "PBX", name: "PBX Guayaquil", identifier: "Contrato 00000001", vendorId: vendors.CNT, branchId: branches.Guayaquil, costCents: 8091, billingMonths: 1 },
     day("2024-01-15"),
   );
-  for (const [n, number] of [["Reception", "042000001"], ["Accounting", "042000002"]] as const) {
+  for (const [n, number] of [["Recepción", "042000001"], ["Contabilidad", "042000002"]] as const) {
     await service(
-      { type: "LANDLINE", name: `PBX line ${n}`, identifier: number, parentId: pbx.id, vendorId: vendors.CNT, branchId: branches.Guayaquil, costCents: 1463, billingMonths: 1 },
+      { type: "LANDLINE", name: `Línea PBX ${n}`, identifier: number, parentId: pbx.id, vendorId: vendors.CNT, branchId: branches.Guayaquil, costCents: 1463, billingMonths: 1 },
       day("2024-01-15"),
     );
   }
@@ -281,34 +282,34 @@ async function main() {
   const soon = new Date();
   soon.setDate(soon.getDate() + 20);
   await service(
-    { type: "DOMAIN", name: "Company domain", identifier: "example.ec", vendorId: vendors["NIC.ec"], costCents: 3500, billingMonths: 12, renewsAt: soon, paymentMethod: "Credit card" },
+    { type: "DOMAIN", name: "Dominio de la empresa", identifier: "example.ec", vendorId: vendors["NIC.ec"], costCents: 3500, billingMonths: 12, renewsAt: soon, paymentMethod: "Tarjeta de crédito" },
     day("2023-06-01"),
   );
   const lease = await service(
-    { type: "PRINTER_LEASE", name: "Printer contract 2024", vendorId: vendors["Kyocera Leasing"], branchId: branches.Guayaquil, costCents: 45000, billingMonths: 1 },
+    { type: "PRINTER_LEASE", name: "Contrato de impresoras 2024", vendorId: vendors["Kyocera Leasing"], branchId: branches.Guayaquil, costCents: 45000, billingMonths: 1 },
     day("2024-02-01"),
   );
   await db.item.create({
     data: {
       assetTag: "PR-0001",
-      categoryId: categories.Printer,
+      categoryId: categories.PR,
       brand: "Kyocera",
       model: "PA5500x",
-      description: "Network laser printer (leased)",
+      description: "Impresora láser de red (arrendada)",
       status: "IN_USE",
       ownership: "LEASED",
       contractId: lease.id,
-      locationId: loc["HQ, floor 2"],
-      events: { create: [{ type: "PURCHASED", occurredAt: day("2024-02-01"), locationId: loc["HQ, floor 2"], toStatus: "IN_STORAGE", ...by }] },
+      locationId: loc["Matriz, piso 2"],
+      events: { create: [{ type: "PURCHASED", occurredAt: day("2024-02-01"), locationId: loc["Matriz, piso 2"], toStatus: "IN_STORAGE", ...by }] },
     },
   });
 
   // Keep auto-generated tags after the hand-written sample ones.
-  for (const [name, used] of [["Laptop", 1], ["Monitor", 2], ["Phone", 1], ["Peripheral", 1], ["Desktop", 1], ["Printer", 1]] as const) {
-    await db.category.update({ where: { id: categories[name] }, data: { tagCounter: used } });
+  for (const [prefix, used] of [["LT", 1], ["MN", 2], ["PH", 1], ["PE", 1], ["DT", 1], ["PR", 1]] as const) {
+    await db.category.update({ where: { id: categories[prefix] }, data: { tagCounter: used } });
   }
 
-  console.log(`Seeded users (${adminEmail}, ${viewerEmail}), categories, branches, locations, departments, 3 people, 7 items and 6 services.`);
+  console.log(`Datos creados: usuarios (${adminEmail}, ${viewerEmail}), categorías, sucursales, ubicaciones, departamentos, 3 personas, 7 equipos y 6 servicios.`);
 }
 
 main()

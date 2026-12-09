@@ -41,7 +41,7 @@ export function parseLines(sheets: Sheet[], file = "Lineas, planes y convenciona
   const find = (name: string) => sheets.find((s) => norm(s.name) === name);
   const conv = find("CONVENCIONAL");
   const plans = find("PLANES");
-  if (!conv || !plans) throw new Error(`${file}: expected sheets CONVENCIONAL and PLANES, found ${sheets.map((s) => s.name).join(", ")}`);
+  if (!conv || !plans) throw new Error(`${file}: se esperaban las hojas CONVENCIONAL y PLANES; se encontraron ${sheets.map((s) => s.name).join(", ")}`);
 
   // ----- CONVENCIONAL -----
   let vendor = "";
@@ -51,14 +51,14 @@ export function parseLines(sheets: Sheet[], file = "Lineas, planes y convenciona
     if (pbx) {
       pbx.name = clean(`PBX ${pbx.vendor} ${pbx.branch} ${pbx.identifier}`);
       services.push(pbx);
-      stats.sections["PBX contracts"] = (stats.sections["PBX contracts"] ?? 0) + 1;
+      stats.sections["Contratos PBX"] = (stats.sections["Contratos PBX"] ?? 0) + 1;
     }
     pbx = null;
   };
   for (const [n, raw] of [...conv.rows.entries()].sort((a, b) => a[0] - b[0])) {
     const c = cellsOf(raw, stats);
     const A = norm(c.A);
-    const source = `${file} CONVENCIONAL row ${n}`;
+    const source = `${file} CONVENCIONAL fila ${n}`;
     if (VENDOR[A] && !c.B) {
       flush();
       vendor = VENDOR[A];
@@ -73,12 +73,12 @@ export function parseLines(sheets: Sheet[], file = "Lineas, planes y convenciona
     else if (pbx && A === "VALOR") pbx.cost = money(c.B);
     else if (pbx && A === "CONVENCIONAL") {
       pbx.branch = branchIn(c.C) ?? "";
-      pbx.details = specsString({ Number: c.B });
+      pbx.details = specsString({ Número: c.B });
     } else if (vendor === "CNT" && /^\d{6,}$/.test(c.A)) {
       flush();
       const branch = branchIn(c.B) ?? "";
       if (!cntContract) {
-        cntContract = { ...blankService("LIN-CNT", `${file} CONVENCIONAL (CNT block)`), type: "PBX", name: `PBX CNT ${branch}`.trim(), vendor, branch };
+        cntContract = { ...blankService("LIN-CNT", `${file} CONVENCIONAL (bloque CNT)`), type: "PBX", name: `PBX CNT ${branch}`.trim(), vendor, branch };
         services.push(cntContract);
       }
       services.push({
@@ -91,9 +91,9 @@ export function parseLines(sheets: Sheet[], file = "Lineas, planes y convenciona
         branch,
         cost: money(c.C),
         billingMonths: "1",
-        details: c.B ? specsString({ Detail: c.B }) : "",
+        details: c.B ? specsString({ Detalle: c.B }) : "",
       });
-      stats.sections["CNT lines"] = (stats.sections["CNT lines"] ?? 0) + 1;
+      stats.sections["Líneas CNT"] = (stats.sections["Líneas CNT"] ?? 0) + 1;
     } else if (pbx && c.E) {
       pbx.notes = clean(`${pbx.notes} ${c.E}`);
     }
@@ -114,7 +114,7 @@ export function parseLines(sheets: Sheet[], file = "Lineas, planes y convenciona
     const flag = norm(c.E);
     const detail = c.B;
     services.push({
-      ...blankService(`LIN-P${n}`, `${file} PLANES row ${n}`),
+      ...blankService(`LIN-P${n}`, `${file} PLANES fila ${n}`),
       type: "MOBILE_LINE",
       name: titleCase(detail) || number,
       identifier: number.length === 9 ? `0${number}` : number,
@@ -123,11 +123,11 @@ export function parseLines(sheets: Sheet[], file = "Lineas, planes y convenciona
       holder: c.C,
       cost: money(c.D),
       billingMonths: "1",
-      status: flag.includes("REPONER") ? "To replace" : flag.includes("DAR DE BAJA") ? "To cancel" : "Active",
+      status: flag.includes("REPONER") ? "Por reponer" : flag.includes("DAR DE BAJA") ? "Por dar de baja" : "Activo",
       details: flag.includes("SIM") ? specsString({ SIM: "eSIM" }) : "",
       notes: flag && !/REPONER|DAR DE BAJA|E-?SIM/.test(flag) ? c.E : "",
     });
-    stats.sections["Mobile lines"] = (stats.sections["Mobile lines"] ?? 0) + 1;
+    stats.sections["Líneas móviles"] = (stats.sections["Líneas móviles"] ?? 0) + 1;
   }
   return { services, stats };
 }

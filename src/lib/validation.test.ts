@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { formatCents, formatDate } from "./format";
 import { MAX_SPECS, assignSchema, itemSchema, personSchema, repairSchema } from "./validation";
 
 // authz imports the Auth.js config; only the pure check is under test here.
@@ -78,5 +79,21 @@ describe("assertAdmin", () => {
     expect(() => assertAdmin({ role: "ADMIN" })).not.toThrow();
     expect(() => assertAdmin({ role: "VIEWER" })).toThrow(AuthzError);
     expect(() => assertAdmin(null)).toThrow(AuthzError);
+  });
+});
+
+describe("Spanish messages and formats", () => {
+  it("reports validation errors in Spanish", () => {
+    const missing = personSchema.safeParse({ name: "", email: "x@y.com" });
+    expect(missing.success || missing.error.flatten().fieldErrors.name).toEqual(["Este campo es obligatorio"]);
+    const long = personSchema.safeParse({ name: "a".repeat(101), email: "x@y.com" });
+    expect(long.success || long.error.flatten().fieldErrors.name).toEqual(["Máximo 100 caracteres"]);
+    const email = personSchema.safeParse({ name: "Ana", email: "nope" });
+    expect(email.success || email.error.flatten().fieldErrors.email).toEqual(["Ingrese un correo válido"]);
+  });
+  it("formats dates in Spanish and money as $1,234.56", () => {
+    expect(formatDate(new Date(2026, 11, 9, 12))).toBe("9 dic 2026");
+    expect(formatCents(123456)).toBe("$1,234.56");
+    expect(formatDate(null)).toBe("—");
   });
 });

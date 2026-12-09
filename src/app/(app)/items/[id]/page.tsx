@@ -17,7 +17,7 @@ import { Timeline } from "./timeline";
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const item = await db.item.findUnique({ where: { id }, select: { assetTag: true } });
-  return { title: item?.assetTag ?? "Item" };
+  return { title: item?.assetTag ?? "Equipo" };
 }
 
 export default async function ItemPage({ params }: { params: Promise<{ id: string }> }) {
@@ -67,31 +67,31 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
   const specs = specsEntries(item.specs);
 
   const details: [string, React.ReactNode][] = [
-    ["Category", item.category.name],
-    ["Brand / model", [item.brand, item.model].filter(Boolean).join(" ") || "—"],
-    ["Serial number", item.serialNumber ?? "—"],
-    ["Location", locationLabel(item.location) ?? "—"],
-    ["Ownership", OWNERSHIP_LABEL[item.ownership]],
+    ["Categoría", item.category.name],
+    ["Marca / modelo", [item.brand, item.model].filter(Boolean).join(" ") || "—"],
+    ["N.º de serie", item.serialNumber ?? "—"],
+    ["Ubicación", locationLabel(item.location) ?? "—"],
+    ["Propiedad", OWNERSHIP_LABEL[item.ownership]],
     ...(item.contract
       ? ([
           [
-            "Contract",
+            "Contrato",
             <Link key="c" href={`/services/${item.contract.id}`} className="hover:underline">
               {item.contract.name}
             </Link>,
           ],
         ] as [string, React.ReactNode][])
       : []),
-    ["Purchase date", formatDate(item.purchasedAt)],
-    ["Purchase price", formatCents(item.purchasePriceCents)],
-    ["Invoice / PO", item.invoiceNumber ?? "—"],
+    ["Fecha de compra", formatDate(item.purchasedAt)],
+    ["Precio de compra", formatCents(item.purchasePriceCents)],
+    ["Factura / OC", item.invoiceNumber ?? "—"],
     [
-      "Warranty until",
+      "Garantía hasta",
       item.warrantyExpiresAt ? (
         <span className="inline-flex items-center gap-2">
           {formatDate(item.warrantyExpiresAt)}
-          {warranty === "expired" && <Badge variant="outline">Expired</Badge>}
-          {warranty === "soon" && <Badge variant="secondary">Expiring soon</Badge>}
+          {warranty === "expired" && <Badge variant="outline">Vencida</Badge>}
+          {warranty === "soon" && <Badge variant="secondary">Vence pronto</Badge>}
         </span>
       ) : (
         "—"
@@ -104,7 +104,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
     <div className="grid gap-6">
       <div>
         <Link href="/items" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeftIcon className="size-4" /> All items
+          <ArrowLeftIcon className="size-4" /> Todos los equipos
         </Link>
         <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -143,43 +143,43 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
         <div className="grid content-start gap-6">
           <Card>
             <CardHeader>
-              <CardTitle>Current assignment</CardTitle>
+              <CardTitle>Asignación actual</CardTitle>
             </CardHeader>
             <CardContent>
               {current ? (
                 <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
                   {current.person ? (
                     <>
-                      <dt className="text-muted-foreground">Assignee</dt>
+                      <dt className="text-muted-foreground">Responsable</dt>
                       <dd>
                         <Link href={`/people/${current.person.id}`} className="font-medium hover:underline">
                           {current.person.name}
                         </Link>
                       </dd>
-                      <dt className="text-muted-foreground">Job title</dt>
+                      <dt className="text-muted-foreground">Cargo</dt>
                       <dd>{current.jobTitle ?? "—"}</dd>
                     </>
                   ) : (
                     <>
-                      <dt className="text-muted-foreground">Department</dt>
+                      <dt className="text-muted-foreground">Departamento</dt>
                       <dd className="font-medium">{current.department?.name ?? "—"}</dd>
                     </>
                   )}
-                  <dt className="text-muted-foreground">Location</dt>
+                  <dt className="text-muted-foreground">Ubicación</dt>
                   <dd>{locationLabel(current.location) ?? "—"}</dd>
-                  <dt className="text-muted-foreground">Since</dt>
+                  <dt className="text-muted-foreground">Desde</dt>
                   <dd>{formatDate(current.startedAt)}</dd>
                 </dl>
               ) : (
-                <p className="text-sm text-muted-foreground">Not assigned to anyone.</p>
+                <p className="text-sm text-muted-foreground">No está asignado a nadie.</p>
               )}
               {item.attachedTo && (
                 <p className="mt-3 text-sm text-muted-foreground">
-                  Attached to{" "}
+                  Vinculado a{" "}
                   <Link href={`/items/${item.attachedTo.id}`} className="font-mono font-medium text-foreground hover:underline">
                     {item.attachedTo.assetTag}
                   </Link>
-                  ; it follows that item when it is reassigned, returned or moved.
+                  ; lo acompaña cuando se reasigna, devuelve o mueve.
                 </p>
               )}
             </CardContent>
@@ -188,7 +188,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
           {item.attached.length > 0 && (
             <Card>
               <CardHeader>
-                <CardTitle>Attached items ({item.attached.length})</CardTitle>
+                <CardTitle>Equipos vinculados ({item.attached.length})</CardTitle>
               </CardHeader>
               <CardContent>
                 <ul className="grid gap-2 text-sm">
@@ -212,16 +212,16 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
 
           <Card>
             <CardHeader>
-              <CardTitle>Condition</CardTitle>
+              <CardTitle>Condición</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-sm whitespace-pre-wrap">{item.condition || <span className="text-muted-foreground">No notes.</span>}</p>
+              <p className="text-sm whitespace-pre-wrap">{item.condition || <span className="text-muted-foreground">Sin notas.</span>}</p>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle>Details</CardTitle>
+              <CardTitle>Detalles</CardTitle>
             </CardHeader>
             <CardContent>
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
@@ -238,7 +238,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
 
         <Card>
           <CardHeader>
-            <CardTitle>History</CardTitle>
+            <CardTitle>Historial</CardTitle>
           </CardHeader>
           <CardContent>
             <Timeline events={item.events.map((e) => toTimelineEvent(e))} />

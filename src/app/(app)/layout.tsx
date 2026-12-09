@@ -5,6 +5,7 @@ import { signOut } from "@/auth";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/authz";
+import { ROLE_LABEL } from "@/lib/labels";
 import { NavLinks } from "./nav-links";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -12,20 +13,20 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (!user) redirect("/logout");
 
   const links = [
-    { href: "/", label: "Dashboard" },
-    { href: "/items", label: "Items" },
-    { href: "/services", label: "Services" },
-    { href: "/people", label: "People" },
+    { href: "/", label: "Inicio" },
+    { href: "/items", label: "Equipos" },
+    { href: "/services", label: "Servicios" },
+    { href: "/people", label: "Personas" },
   ];
   const settings =
     user.role === "ADMIN"
       ? [
-          { href: "/settings/categories", label: "Categories" },
-          { href: "/settings/branches", label: "Branches" },
-          { href: "/settings/locations", label: "Locations" },
-          { href: "/settings/departments", label: "Departments" },
-          { href: "/settings/vendors", label: "Vendors" },
-          { href: "/settings/users", label: "Users" },
+          { href: "/settings/categories", label: "Categorías" },
+          { href: "/settings/branches", label: "Sucursales" },
+          { href: "/settings/locations", label: "Ubicaciones" },
+          { href: "/settings/departments", label: "Departamentos" },
+          { href: "/settings/vendors", label: "Proveedores" },
+          { href: "/settings/users", label: "Usuarios" },
         ]
       : [];
 
@@ -40,16 +41,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <NavLinks links={links} settings={settings} />
           <div className="ml-auto flex items-center gap-3 text-sm">
             <span className="hidden text-muted-foreground sm:inline">{user.name}</span>
-            <Badge variant="outline">{user.role === "ADMIN" ? "Admin" : "Viewer"}</Badge>
+            <Badge variant="outline">{ROLE_LABEL[user.role]}</Badge>
             <form
               action={async () => {
                 "use server";
                 await signOut({ redirectTo: "/login" });
               }}
             >
-              <Button variant="ghost" size="icon-sm" type="submit" title="Sign out">
+              <Button variant="ghost" size="icon-sm" type="submit" title="Cerrar sesión">
                 <LogOutIcon />
-                <span className="sr-only">Sign out</span>
+                <span className="sr-only">Cerrar sesión</span>
               </Button>
             </form>
           </div>
