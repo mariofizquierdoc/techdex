@@ -100,7 +100,7 @@ export type ItemOrigin = { type: "PURCHASED" } | { type: "IMPORTED"; occurredAt:
 export async function createItem(input: ItemInput, userId: string, origin: ItemOrigin = { type: "PURCHASED" }) {
   return db.$transaction(async (tx) => {
     await assertLocation(tx, input.locationId);
-    if (!(await tx.category.findUnique({ where: { id: input.categoryId } }))) throw new DomainError("Category not found");
+    if (!(await tx.category.findUnique({ where: { id: input.categoryId } }))) throw new DomainError("Categoría no encontrada");
     await assertContract(tx, input.contractId);
     const assetTag = input.assetTag ?? (await nextAssetTag(tx, input.categoryId));
     const item = await tx.item.create({
