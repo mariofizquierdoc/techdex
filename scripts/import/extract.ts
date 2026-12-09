@@ -1,10 +1,10 @@
 /**
- * Step 1 of the import: read the spreadsheets and write a review workbook to edit.
+ * Paso 1 de la importación: lee las hojas de cálculo y escribe un libro de revisión para editar.
  *
  *   npm run import:extract -- --inventory "<INVENTARIO SISTEMAS.xlsx>" --lines "<Lineas….xlsx>" --people "<people.csv|xlsx>"
  *
- * Writes import/review.xlsx and import/report.md. The import/ folder holds personal data and is
- * git-ignored. Nothing is written to the database.
+ * Escribe import/review.xlsx e import/report.md. La carpeta import/ tiene datos personales y git la
+ * ignora. No se escribe nada en la base de datos.
  */
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -24,18 +24,18 @@ async function main() {
     },
   });
   if (!values.inventory || !values.lines) {
-    throw new Error('Usage: npm run import:extract -- --inventory "<file.xlsx>" --lines "<file.xlsx>" [--people "<file.csv|xlsx>"] [--out import] [--force]');
+    throw new Error('Uso: npm run import:extract -- --inventory "<archivo.xlsx>" --lines "<archivo.xlsx>" [--people "<archivo.csv|xlsx>"] [--out import] [--force]');
   }
   const outDir = resolve(values.out!);
   const reviewPath = join(outDir, "review.xlsx");
   if (existsSync(reviewPath) && !values.force) {
-    throw new Error(`${reviewPath} already exists and may hold your edits. Pass --force to overwrite it.`);
+    throw new Error(`${reviewPath} ya existe y puede tener sus cambios. Use --force para sobrescribirlo.`);
   }
 
   const [inventory] = await readWorkbook(values.inventory);
   const lineSheets = await readWorkbook(values.lines);
   const people = values.people ? await readPeople(values.people) : [];
-  if (!inventory) throw new Error(`${values.inventory} has no sheets`);
+  if (!inventory) throw new Error(`${values.inventory} no tiene hojas`);
 
   const { review, report } = extract(inventory.rows, lineSheets, people, {
     inventory: basename(values.inventory),
@@ -46,10 +46,10 @@ async function main() {
   await writeReview(reviewPath, review);
   writeFileSync(join(outDir, "report.md"), report, "utf8");
 
-  console.log(`${review.items.length} items, ${review.services.length} services, ${review.holders.length} holders, ${review.people.length} people.`);
-  console.log(`Review:  ${reviewPath}`);
-  console.log(`Report:  ${join(outDir, "report.md")}`);
-  console.log("Next: edit the review workbook, then run  npm run import:load -- --dry-run");
+  console.log(`${review.items.length} equipos, ${review.services.length} servicios, ${review.holders.length} responsables, ${review.people.length} personas.`);
+  console.log(`Revisión: ${reviewPath}`);
+  console.log(`Informe:  ${join(outDir, "report.md")}`);
+  console.log("Siguiente: edite el libro de revisión y luego ejecute  npm run import:load -- --dry-run");
 }
 
 main().catch((e: unknown) => {

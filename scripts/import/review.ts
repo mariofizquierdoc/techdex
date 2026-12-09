@@ -56,102 +56,113 @@ export type PersonRow = { name: string; email: string; department: string; jobTi
 
 export type Review = { items: ItemRow[]; services: ServiceRow[]; holders: HolderRow[]; areas: AreaRow[]; people: PersonRow[] };
 
+/** Sheet names: the current (Spanish) one first, then older names still accepted. */
+export const SHEETS = {
+  howTo: ["Instrucciones", "How to"],
+  items: ["Equipos", "Items"],
+  services: ["Servicios", "Services"],
+  holders: ["Responsables", "Holders"],
+  areas: ["Áreas", "Areas"],
+  people: ["Personas", "People"],
+};
+
 export const ITEM_COLUMNS: Column<ItemRow>[] = [
-  { key: "key", header: "Key", width: 14 },
-  { key: "source", header: "Source", width: 22 },
-  { key: "section", header: "Section", width: 14 },
-  { key: "category", header: "Category", width: 16 },
-  { key: "description", header: "Description", width: 34 },
-  { key: "brand", header: "Brand", width: 12 },
-  { key: "model", header: "Model", width: 24 },
-  { key: "serial", header: "Serial", width: 16 },
-  { key: "specs", header: "Specs", width: 50 },
-  { key: "branch", header: "Branch", width: 12 },
-  { key: "area", header: "Area", width: 20 },
-  { key: "holder", header: "Holder", width: 22 },
-  { key: "retired", header: "Retired", width: 9 },
-  { key: "condition", header: "Condition", width: 16 },
-  { key: "ownership", header: "Ownership", width: 12 },
-  { key: "contract", header: "Contract", width: 24 },
-  { key: "attachTo", header: "Attach to", width: 12 },
-  { key: "mergeInto", header: "Merge into", width: 12 },
-  { key: "skip", header: "Skip", width: 7 },
-  { key: "notes", header: "Notes", width: 40 },
+  { key: "key", header: "Clave", aliases: ["Key"], width: 14 },
+  { key: "source", header: "Origen", aliases: ["Source"], width: 22 },
+  { key: "section", header: "Sección", aliases: ["Section"], width: 14 },
+  { key: "category", header: "Categoría", aliases: ["Category"], width: 16 },
+  { key: "description", header: "Descripción", aliases: ["Description"], width: 34 },
+  { key: "brand", header: "Marca", aliases: ["Brand"], width: 12 },
+  { key: "model", header: "Modelo", aliases: ["Model"], width: 24 },
+  { key: "serial", header: "N.º de serie", aliases: ["Serial"], width: 16 },
+  { key: "specs", header: "Especificaciones", aliases: ["Specs"], width: 50 },
+  { key: "branch", header: "Sucursal", aliases: ["Branch"], width: 12 },
+  { key: "area", header: "Área", aliases: ["Area"], width: 20 },
+  { key: "holder", header: "Responsable", aliases: ["Holder"], width: 22 },
+  { key: "retired", header: "De baja", aliases: ["Retired"], width: 9 },
+  { key: "condition", header: "Condición", aliases: ["Condition"], width: 16 },
+  { key: "ownership", header: "Propiedad", aliases: ["Ownership"], width: 12 },
+  { key: "contract", header: "Contrato", aliases: ["Contract"], width: 24 },
+  { key: "attachTo", header: "Vincular a", aliases: ["Attach to"], width: 12 },
+  { key: "mergeInto", header: "Unir a", aliases: ["Merge into"], width: 12 },
+  { key: "skip", header: "Omitir", aliases: ["Skip"], width: 7 },
+  { key: "notes", header: "Notas", aliases: ["Notes"], width: 40 },
 ];
 
 export const SERVICE_COLUMNS: Column<ServiceRow>[] = [
-  { key: "key", header: "Key", width: 16 },
-  { key: "source", header: "Source", width: 26 },
-  { key: "type", header: "Type", width: 14 },
-  { key: "name", header: "Name", width: 30 },
-  { key: "identifier", header: "Identifier", width: 18 },
-  { key: "vendor", header: "Vendor", width: 14 },
-  { key: "contract", header: "Contract", width: 26 },
-  { key: "branch", header: "Branch", width: 12 },
-  { key: "holder", header: "Holder", width: 22 },
-  { key: "cost", header: "Cost", width: 10 },
-  { key: "billingMonths", header: "Billing months", width: 9 },
-  { key: "renewsAt", header: "Renews", width: 12 },
-  { key: "paymentMethod", header: "Payment", width: 12 },
-  { key: "status", header: "Status", width: 12 },
-  { key: "details", header: "Details", width: 24 },
-  { key: "notes", header: "Notes", width: 30 },
-  { key: "skip", header: "Skip", width: 7 },
+  { key: "key", header: "Clave", aliases: ["Key"], width: 16 },
+  { key: "source", header: "Origen", aliases: ["Source"], width: 26 },
+  { key: "type", header: "Tipo", aliases: ["Type"], width: 14 },
+  { key: "name", header: "Nombre", aliases: ["Name"], width: 30 },
+  { key: "identifier", header: "Identificador", aliases: ["Identifier"], width: 18 },
+  { key: "vendor", header: "Proveedor", aliases: ["Vendor"], width: 14 },
+  { key: "contract", header: "Contrato", aliases: ["Contract"], width: 26 },
+  { key: "branch", header: "Sucursal", aliases: ["Branch"], width: 12 },
+  { key: "holder", header: "Responsable", aliases: ["Holder"], width: 22 },
+  { key: "cost", header: "Costo", aliases: ["Cost"], width: 10 },
+  { key: "billingMonths", header: "Meses por pago", aliases: ["Billing months"], width: 9 },
+  { key: "renewsAt", header: "Renueva", aliases: ["Renews"], width: 12 },
+  { key: "paymentMethod", header: "Forma de pago", aliases: ["Payment"], width: 12 },
+  { key: "status", header: "Estado", aliases: ["Status"], width: 12 },
+  { key: "details", header: "Detalles", aliases: ["Details"], width: 24 },
+  { key: "notes", header: "Notas", aliases: ["Notes"], width: 30 },
+  { key: "skip", header: "Omitir", aliases: ["Skip"], width: 7 },
 ];
 
 export const HOLDER_COLUMNS: Column<HolderRow>[] = [
-  { key: "holder", header: "Holder", width: 28 },
-  { key: "items", header: "Items", width: 7 },
-  { key: "services", header: "Services", width: 9 },
-  { key: "branches", header: "Branches", width: 20 },
-  { key: "match", header: "Match", width: 36 },
-  { key: "hint", header: "Hint", width: 50 },
+  { key: "holder", header: "Responsable", aliases: ["Holder"], width: 28 },
+  { key: "items", header: "Equipos", aliases: ["Items"], width: 7 },
+  { key: "services", header: "Servicios", aliases: ["Services"], width: 9 },
+  { key: "branches", header: "Sucursales", aliases: ["Branches"], width: 20 },
+  { key: "match", header: "Corresponde a", aliases: ["Match"], width: 36 },
+  { key: "hint", header: "Sugerencia", aliases: ["Hint"], width: 50 },
 ];
 
 export const AREA_COLUMNS: Column<AreaRow>[] = [
-  { key: "branch", header: "Branch", width: 12 },
-  { key: "area", header: "Area", width: 28 },
-  { key: "items", header: "Items", width: 7 },
-  { key: "location", header: "Location", width: 24 },
+  { key: "branch", header: "Sucursal", aliases: ["Branch"], width: 12 },
+  { key: "area", header: "Área", aliases: ["Area"], width: 28 },
+  { key: "items", header: "Equipos", aliases: ["Items"], width: 7 },
+  { key: "location", header: "Ubicación", aliases: ["Location"], width: 24 },
 ];
 
 export const PEOPLE_COLUMNS: Column<PersonRow>[] = [
-  { key: "name", header: "Name", width: 32 },
-  { key: "email", header: "Email", width: 32 },
-  { key: "department", header: "Department", width: 18 },
-  { key: "jobTitle", header: "Job title", width: 24 },
-  { key: "branch", header: "Branch", width: 12 },
+  { key: "name", header: "Nombre", aliases: ["Name"], width: 32 },
+  { key: "email", header: "Correo", aliases: ["Email"], width: 32 },
+  { key: "department", header: "Departamento", aliases: ["Department"], width: 18 },
+  { key: "jobTitle", header: "Cargo", aliases: ["Job title"], width: 24 },
+  { key: "branch", header: "Sucursal", aliases: ["Branch"], width: 12 },
 ];
 
 const HOW_TO = [
-  "How to review this workbook",
+  "Cómo revisar este libro",
   "",
-  "Items: one row per item to create. Fix anything wrong; put yes in Skip to leave a row out,",
-  "  or the Key of another row in Merge into when both rows are the same device.",
-  "  Attach to: the Key of the PC a monitor or UPS belongs to (it then follows the PC).",
-  "  Retired: yes imports the item as retired. Specs: Name: value; Name: value.",
-  "Holders: every holder text found. Match says who it is:",
-  "  person:<email>  (must be in People)   department:<name>   storage   (blank = not decided yet)",
-  "  Items whose holder has no match stop the load; services just start with no holder.",
-  "Areas: the location (inside the branch) each area becomes. Blank = no location.",
-  "Services: lines, contracts, licences. Contract = the Name of the parent contract row.",
-  "  Status: Active, To replace, To cancel, Cancelled.",
-  "People: the people list; email is required.",
+  "Equipos: una fila por equipo a crear. Corrija lo que esté mal; escriba sí en Omitir para dejar fuera una fila,",
+  "  o la Clave de otra fila en Unir a cuando ambas filas son el mismo equipo.",
+  "  Vincular a: la Clave del PC al que pertenece un monitor o UPS (desde entonces lo acompaña).",
+  "  De baja: sí importa el equipo como dado de baja. Especificaciones: Nombre: valor; Nombre: valor.",
+  "  Propiedad: Propio, Arrendado o Tercerizado.",
+  "Responsables: cada texto de responsable encontrado. Corresponde a indica quién es:",
+  "  persona:<correo>  (debe estar en Personas)   departamento:<nombre>   bodega   (vacío = aún sin decidir)",
+  "  Los equipos cuyo responsable no tiene correspondencia detienen la carga; los servicios quedan sin responsable.",
+  "Áreas: la ubicación (dentro de la sucursal) en la que se convierte cada área. Vacío = sin ubicación.",
+  "Servicios: líneas, contratos, licencias. Contrato = el Nombre de la fila del contrato padre.",
+  "  Estado: Activo, Por reponer, Por dar de baja, Cancelado.",
+  "Personas: la lista de personas; el correo es obligatorio.",
   "",
-  "Never type passwords or keys into this workbook: the importer does not store them.",
+  "Nunca escriba contraseñas ni claves en este libro: el importador no las guarda.",
 ];
 
 export async function writeReview(path: string, review: Review) {
   const wb = new ExcelJS.Workbook();
-  const help = wb.addWorksheet("How to");
+  const help = wb.addWorksheet(SHEETS.howTo[0]);
   help.getColumn(1).width = 110;
   HOW_TO.forEach((line, i) => (help.getCell(i + 1, 1).value = line));
   help.getRow(1).font = { bold: true, size: 13 };
-  addTable(wb, "Items", ITEM_COLUMNS, review.items);
-  addTable(wb, "Services", SERVICE_COLUMNS, review.services);
-  addTable(wb, "Holders", HOLDER_COLUMNS, review.holders);
-  addTable(wb, "Areas", AREA_COLUMNS, review.areas);
-  addTable(wb, "People", PEOPLE_COLUMNS, review.people);
+  addTable(wb, SHEETS.items[0], ITEM_COLUMNS, review.items);
+  addTable(wb, SHEETS.services[0], SERVICE_COLUMNS, review.services);
+  addTable(wb, SHEETS.holders[0], HOLDER_COLUMNS, review.holders);
+  addTable(wb, SHEETS.areas[0], AREA_COLUMNS, review.areas);
+  addTable(wb, SHEETS.people[0], PEOPLE_COLUMNS, review.people);
   await wb.xlsx.writeFile(path);
 }
 
@@ -159,11 +170,11 @@ export async function readReview(path: string): Promise<Review> {
   const sheets = await readWorkbook(path);
   const nonEmpty = <T extends Record<string, string>>(rows: T[]) => rows.filter((r) => Object.values(r).some(Boolean));
   return {
-    items: nonEmpty(readTable(sheets, "Items", ITEM_COLUMNS)),
-    services: nonEmpty(readTable(sheets, "Services", SERVICE_COLUMNS)),
-    holders: nonEmpty(readTable(sheets, "Holders", HOLDER_COLUMNS)),
-    areas: nonEmpty(readTable(sheets, "Areas", AREA_COLUMNS)),
-    people: nonEmpty(readTable(sheets, "People", PEOPLE_COLUMNS)),
+    items: nonEmpty(readTable(sheets, SHEETS.items, ITEM_COLUMNS)),
+    services: nonEmpty(readTable(sheets, SHEETS.services, SERVICE_COLUMNS)),
+    holders: nonEmpty(readTable(sheets, SHEETS.holders, HOLDER_COLUMNS)),
+    areas: nonEmpty(readTable(sheets, SHEETS.areas, AREA_COLUMNS)),
+    people: nonEmpty(readTable(sheets, SHEETS.people, PEOPLE_COLUMNS)),
   };
 }
 

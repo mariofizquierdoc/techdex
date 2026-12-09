@@ -55,7 +55,7 @@ export function peopleFromTable(table: string[][]): PersonRow[] {
   for (const key of Object.keys(PEOPLE_HEADERS) as (keyof PersonRow)[]) {
     idx[key] = header.findIndex((h) => PEOPLE_HEADERS[key].test(clean(h)));
   }
-  if (idx.name < 0 || idx.email < 0) throw new Error("The people list needs at least Name and Email columns");
+  if (idx.name < 0 || idx.email < 0) throw new Error("La lista de personas necesita al menos las columnas Nombre y Correo");
   return rows.map((r) => {
     const get = (k: keyof PersonRow) => (idx[k] >= 0 ? clean(r[idx[k]]) : "");
     const branch = get("branch");
@@ -83,19 +83,19 @@ export async function readPeople(path: string): Promise<PersonRow[]> {
 
 export function proposeHolder(holder: string, people: PersonRow[], areaNames: Set<string> = new Set()): { match: string; hint: string } {
   const h = norm(holder);
-  if (STORAGE_HOLDER.test(h)) return { match: "storage", hint: "Means nobody has it" };
+  if (STORAGE_HOLDER.test(h)) return { match: "bodega", hint: "Significa que nadie lo tiene" };
   const depts = [...new Set(people.map((p) => p.department).filter(Boolean))];
   const dept = depts.find((d) => norm(d) === h);
-  if (dept) return { match: `department:${dept}`, hint: "Same name as a department in the people list" };
-  if (h === "SISTEMAS") return { match: "department:Sistemas", hint: "Branch infrastructure, looked after by IT" };
+  if (dept) return { match: `departamento:${dept}`, hint: "Mismo nombre que un departamento de la lista de personas" };
+  if (h === "SISTEMAS") return { match: "departamento:Sistemas", hint: "Infraestructura de la sucursal, a cargo de Sistemas" };
   const found = people.filter((p) => p.name && nameMatches(holder, p.name));
-  if (found.length === 1) return { match: `person:${found[0].email}`, hint: `Matched ${found[0].name}` };
-  if (found.length > 1) return { match: "", hint: `Ambiguous: ${found.map((p) => p.name).join(" / ")}` };
+  if (found.length === 1) return { match: `persona:${found[0].email}`, hint: `Coincide con ${found[0].name}` };
+  if (found.length > 1) return { match: "", hint: `Ambiguo: ${found.map((p) => p.name).join(" / ")}` };
   if (areaNames.has(h) && !/^(GERENTE|JEFE|ASISTENTE|SALA|BODEGA)/.test(h)) {
-    return { match: `department:${titleCase(holder)}`, hint: "Same text as an area (DEPART); a department of that name will be created" };
+    return { match: `departamento:${titleCase(holder)}`, hint: "Mismo texto que un área (DEPART); se creará un departamento con ese nombre" };
   }
-  if (/^AGENCIA /.test(h)) return { match: "", hint: "Equipment at the branch: pick the department that uses it, or storage" };
-  return { match: "", hint: people.length ? "No match in the people list" : "No people list given yet" };
+  if (/^AGENCIA /.test(h)) return { match: "", hint: "Equipo de la sucursal: elija el departamento que lo usa, o bodega" };
+  return { match: "", hint: people.length ? "Sin coincidencias en la lista de personas" : "Aún no se entregó la lista de personas" };
 }
 
 export function buildHolders(items: ItemRow[], services: ServiceRow[], people: PersonRow[]): HolderRow[] {
@@ -156,11 +156,11 @@ export function findDuplicates(items: ItemRow[]): string[] {
       if (k) m.set(k, [...(m.get(k) ?? []), i]);
     }
     for (const [k, list] of m) {
-      if (list.length > 1) out.push(`- ${label} ${k}: ${list.map((i) => `${i.key} (${i.source.replace(/^.* row /, "row ")}, ${i.description}${i.retired ? ", retired" : ""})`).join(" · ")}`);
+      if (list.length > 1) out.push(`- ${label} ${k}: ${list.map((i) => `${i.key} (${i.source.replace(/^.* fila /, "fila ")}, ${i.description}${i.retired ? ", de baja" : ""})`).join(" · ")}`);
     }
   };
   group("AnyDesk", (i) => parseSpecs(i.specs).AnyDesk);
-  group("Same holder and model:", (i) => (i.holder && i.model && !i.retired ? `${norm(i.holder)} / ${i.model}` : undefined));
+  group("Mismo responsable y modelo:", (i) => (i.holder && i.model && !i.retired ? `${norm(i.holder)} / ${i.model}` : undefined));
   return out;
 }
 
@@ -186,38 +186,38 @@ export function extract(inventoryRows: Sheet["rows"], lineSheets: Sheet[], peopl
   const peopleIssues = people.filter((p) => !p.email || !p.name).length;
 
   const report = [
-    "# Import review report",
+    "# Informe de revisión de la importación",
     "",
-    `Generated ${new Date().toISOString().slice(0, 16).replace("T", " ")} from ${files.inventory} and ${files.lines}.`,
+    `Generado el ${new Date().toISOString().slice(0, 16).replace("T", " ")} a partir de ${files.inventory} y ${files.lines}.`,
     "",
-    "## Rows read",
+    "## Filas leídas",
     ...Object.entries({ ...inv.stats.sections, ...lines.stats.sections }).map(([k, v]) => `- ${k}: ${v}`),
     "",
-    `**${items.length} items** (${items.filter((i) => i.retired).length} retired, ${items.filter((i) => i.attachTo).length} attached to a PC) and **${services.length} services**.`,
+    `**${items.length} equipos** (${items.filter((i) => i.retired).length} dados de baja, ${items.filter((i) => i.attachTo).length} vinculados a un PC) y **${services.length} servicios**.`,
     "",
-    "## Items by category",
+    "## Equipos por categoría",
     ...[...byCategory].sort((a, b) => b[1] - a[1]).map(([k, v]) => `- ${k}: ${v}`),
     "",
-    "## Left out on purpose",
-    `- ${dropped} cell(s) looked like passwords, keys or logins and were dropped. Their values are not in any output.`,
-    "- Columns E–J (IP, Office, email, antivirus, WhatsApp) and L–P (Windows/Office activation and licences) of the computer blocks were not read.",
-    `- ${addresses} cell(s) held IP addresses or network paths and were dropped; printer IP columns were not read.`,
+    "## Omitido a propósito",
+    `- ${dropped} celda(s) parecían contraseñas, claves o usuarios y se descartaron. Sus valores no aparecen en ninguna salida.`,
+    "- No se leyeron las columnas E–J (IP, Office, correo, antivirus, WhatsApp) ni L–P (activación y licencias de Windows/Office) de los bloques de computadoras.",
+    `- ${addresses} celda(s) tenían direcciones IP o rutas de red y se descartaron; no se leyeron las columnas de IP de las impresoras.`,
     "",
-    "## Possible duplicates",
-    dupes.length ? "Same device listed twice? Put the Key of the row to keep in **Merge into**, or **yes** in Skip." : "None found.",
+    "## Posibles duplicados",
+    dupes.length ? "¿El mismo equipo listado dos veces? Escriba la Clave de la fila que se conserva en **Unir a**, o **sí** en Omitir." : "No se encontraron.",
     ...dupes,
     "",
-    "## Holders to decide",
+    "## Responsables por decidir",
     unresolved.length
-      ? `${unresolved.length} holder(s) have no match yet (Holders sheet). Items with an unmatched holder stop the load.`
-      : "All holders are matched.",
-    ...unresolved.map((h) => `- ${h.holder} (${h.items} items, ${h.services} services${h.branches ? `, ${h.branches}` : ""}): ${h.hint}`),
+      ? `${unresolved.length} responsable(s) aún sin correspondencia (hoja Responsables). Los equipos con un responsable sin correspondencia detienen la carga.`
+      : "Todos los responsables tienen correspondencia.",
+    ...unresolved.map((h) => `- ${h.holder} (${h.items} equipos, ${h.services} servicios${h.branches ? `, ${h.branches}` : ""}): ${h.hint}`),
     "",
-    "## People list",
-    people.length ? `${people.length} people${peopleIssues ? `, ${peopleIssues} without a name or email (fix before loading)` : ""}.` : "No people list given: run extract again with --people.",
+    "## Lista de personas",
+    people.length ? `${people.length} personas${peopleIssues ? `, ${peopleIssues} sin nombre o correo (corríjalas antes de cargar)` : ""}.` : "No se entregó lista de personas: vuelva a ejecutar extract con --people.",
     "",
-    "## Warnings",
-    ...(inv.stats.warnings.length || lines.stats.warnings.length ? [...inv.stats.warnings, ...lines.stats.warnings].map((w) => `- ${w}`) : ["None."]),
+    "## Advertencias",
+    ...(inv.stats.warnings.length || lines.stats.warnings.length ? [...inv.stats.warnings, ...lines.stats.warnings].map((w) => `- ${w}`) : ["Ninguna."]),
     "",
   ].join("\n");
 

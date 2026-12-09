@@ -45,13 +45,13 @@ const ALLOWED: Record<Section, string> = {
 };
 
 const SECTION_LABEL: Record<Section, string> = {
-  computers: "Computers and branch equipment",
-  printers: "Printers",
-  scanners: "Scanners",
-  licences: "Licences",
-  retired: "Retired equipment",
-  damaged: "Damaged printers",
-  misc: "Miscellaneous equipment",
+  computers: "Computadoras y equipos de sucursal",
+  printers: "Impresoras",
+  scanners: "Escáneres",
+  licences: "Licencias",
+  retired: "Equipos dados de baja",
+  damaged: "Impresoras dañadas",
+  misc: "Equipos varios",
 };
 
 export const PRINTER_CONTRACT = (year: string) => `Contrato impresoras ${year}`;
@@ -64,7 +64,7 @@ class Reader {
     private row: Record<string, string>,
   ) {}
   get(col: string): string {
-    if (!ALLOWED[this.section].includes(col)) throw new Error(`Importer bug: column ${col} is not allowed in ${this.section}`);
+    if (!ALLOWED[this.section].includes(col)) throw new Error(`Error del importador: la columna ${col} no está permitida en ${this.section}`);
     const v = clean(this.row[col]);
     if (!v) return "";
     if (isCredentialLike(v)) {
@@ -81,7 +81,7 @@ class Reader {
 
 const blankItem = (key: string, n: number, section: Section, file: string): ItemRow => ({
   key,
-  source: `${file} row ${n}`,
+  source: `${file} fila ${n}`,
   section: SECTION_LABEL[section],
   category: "",
   description: "",
@@ -94,7 +94,7 @@ const blankItem = (key: string, n: number, section: Section, file: string): Item
   holder: "",
   retired: "",
   condition: "",
-  ownership: "Owned",
+  ownership: "Propio",
   contract: "",
   attachTo: "",
   mergeInto: "",
@@ -116,7 +116,7 @@ export const blankService = (key: string, source: string): ServiceRow => ({
   billingMonths: "",
   renewsAt: "",
   paymentMethod: "",
-  status: "Active",
+  status: "Activo",
   details: "",
   notes: "",
   skip: "",
@@ -146,7 +146,7 @@ export function parseInventory(rows: SheetRows, file = "INVENTARIO SISTEMAS.xlsx
 
   const ordered = [...rows.entries()].sort((a, b) => a[0] - b[0]);
   if (!ordered.length || !norm(ordered[0][1].B).startsWith("DEPART")) {
-    throw new Error(`${file}: row 1 should be the header (item, DEPART, …). Is this the right file?`);
+    throw new Error(`${file}: la fila 1 debería ser el encabezado (item, DEPART, …). ¿Es el archivo correcto?`);
   }
 
   for (const [n, raw] of ordered.slice(1)) {
@@ -236,16 +236,16 @@ export function parseInventory(rows: SheetRows, file = "INVENTARIO SISTEMAS.xlsx
     (m) => !seen.has(m),
   );
   if (missing.length) {
-    throw new Error(`${file}: expected section markers not found: ${missing.join(", ")}. The layout changed; check the sheet before importing.`);
+    throw new Error(`${file}: no se encontraron las secciones esperadas: ${missing.join(", ")}. El formato cambió; revise la hoja antes de importar.`);
   }
 
   for (const year of [...contracts].sort()) {
     services.push({
-      ...blankService(`PRINTER-LEASE-${year}`, `${file} (printer contract ${year})`),
+      ...blankService(`PRINTER-LEASE-${year}`, `${file} (contrato de impresoras ${year})`),
       type: "PRINTER_LEASE",
       name: PRINTER_CONTRACT(year),
       branch: "Guayaquil",
-      notes: "Created from the printer list; add the vendor and price.",
+      notes: "Creado desde la lista de impresoras; agregue el proveedor y el precio.",
     });
   }
 
@@ -283,14 +283,14 @@ function parseComputerBlockRow(
     return;
   }
 
-  const item = { ...blankItem(key, n, section, file), branch, retired: retired ? "yes" : "" };
+  const item = { ...blankItem(key, n, section, file), branch, retired: retired ? "sí" : "" };
   const d = r.get("D");
 
   if (B.startsWith("IP PUBLICA")) {
     // An internet link. Only the provider is kept: addresses and DNS stay out.
     const vendor = titleCase(d || B.replace("IP PUBLICA", ""));
     services.push({
-      ...blankService(key, `${file} row ${n}`),
+      ...blankService(key, `${file} fila ${n}`),
       type: "INTERNET",
       name: `Internet ${vendor} ${branch}`,
       vendor,
@@ -306,10 +306,10 @@ function parseComputerBlockRow(
     const area = clean(r.get("C"));
     items.push({
       ...item,
-      category: "Printer",
+      category: "Impresora",
       brand: bm2.brand ?? "",
       model: bm2.model ?? "",
-      description: describe("Printer", bm2.brand, bm2.model),
+      description: describe("Impresora", bm2.brand, bm2.model),
       area: /\d/.test(area) ? "" : area,
       holder: `Agencia ${branch}`,
       notes: bm2.brand && d && !splitBrandModel(d).brand ? titleCase(d) : "",
@@ -321,20 +321,20 @@ function parseComputerBlockRow(
     const ext = r.get("C");
     items.push({
       ...item,
-      category: "Phone",
-      description: "IP phone",
-      specs: specsString({ Extension: /^\d{2,5}$/.test(ext) ? ext : "" }),
+      category: "Teléfono",
+      description: "Teléfono IP",
+      specs: specsString({ Extensión: /^\d{2,5}$/.test(ext) ? ext : "" }),
       holder: d,
-      notes: "Check: listed under SUCURSALES; imported as an IP phone extension.",
+      notes: "Revisar: figura en SUCURSALES; se importó como extensión de teléfono IP.",
     });
     return;
   }
 
   const kinds: [RegExp, string, string][] = [
-    [/^BIOMETRICO/, "Biometric", "Biometric clock"],
-    [/^(DVR|GRABADOR)/, "CCTV / Security", "Video recorder"],
-    [/^ROUTER/, "Networking", "Router"],
-    [/^(SWITCH|SWICH)/, "Networking", "Switch"],
+    [/^BIOMETRICO/, "Biométrico", "Reloj biométrico"],
+    [/^(DVR|GRABADOR)/, "CCTV / Seguridad", "Grabador de video"],
+    [/^ROUTER/, "Redes", "Router"],
+    [/^(SWITCH|SWICH)/, "Redes", "Switch"],
   ];
   const kind = kinds.find(([re]) => re.test(B));
   const rest = B.replace(/^\S+\s*/, "");
@@ -352,8 +352,8 @@ function parseComputerBlockRow(
     return;
   }
 
-  stats.warnings.push(`Row ${n}: unrecognised equipment "${depart}", imported as Other; please check.`);
-  items.push({ ...item, category: "Other", description: titleCase(depart), holder: d });
+  stats.warnings.push(`Fila ${n}: equipo no reconocido "${depart}", importado como Otro; revíselo.`);
+  items.push({ ...item, category: "Otro", description: titleCase(depart), holder: d });
 }
 
 function computerItems(
@@ -371,18 +371,18 @@ function computerItems(
   const w = r.get("W");
   const isLaptop =
     f.type === "LAPTOP" || /LAPTOP|NOTEBOOK|SATELIT|IDEAPAD|[\s_]IDEA[\s_]|THINKPAD|LATITUDE|VOSTRO|INSPIRON|ELITEBOOK|PROBOOK|PAVILION/i.test(marca);
-  const category = isLaptop ? "Laptop" : "Desktop";
+  const category = isLaptop ? "Portátil" : "Escritorio";
   const bm = splitBrandModel(marca);
   const specs: Record<string, string> = {};
   const anydesk = anydeskId(r.get("K"));
   if (anydesk) specs.AnyDesk = anydesk;
   if (f.cpu) specs.CPU = f.cpu;
   if (r.get("S")) specs.RAM = r.get("S");
-  if (r.get("U")) specs.Disk = r.get("U");
-  if (board) specs.Mainboard = board;
+  if (r.get("U")) specs.Disco = r.get("U");
+  if (board) specs["Placa base"] = board;
   const optical = norm(r.get("X"));
   if (/^(DVD|CD)/.test(optical) || optical === "DANADO") {
-    specs["Optical drive"] = optical === "DANADO" ? "damaged" : titleCase(optical.replace("DANADO", "(damaged)"));
+    specs["Unidad óptica"] = optical === "DANADO" ? "dañada" : titleCase(optical.replace("DANADO", "(dañada)"));
   }
 
   const holderRaw = f.user;
@@ -391,13 +391,13 @@ function computerItems(
     category,
     brand: bm.brand ?? "",
     model: bm.model ?? "",
-    description: bm.clone ? `${category} (clone${marca ? `, ${titleCase(marca)} board` : ""})` : describe(category, bm.brand, bm.model),
+    description: bm.clone ? `${category} (clon${marca ? `, placa ${titleCase(marca)}` : ""})` : describe(category, bm.brand, bm.model),
     serial: extractSerial(board, v, r.get("Y")) ?? "",
     branch,
     area: f.depart,
     holder: f.retired ? "" : holderRaw,
-    retired: f.retired ? "yes" : "",
-    notes: f.retired && holderRaw ? `Last user: ${holderRaw}` : "",
+    retired: f.retired ? "sí" : "",
+    notes: f.retired && holderRaw ? `Último usuario: ${holderRaw}` : "",
   };
   const out = [pc];
 
@@ -405,8 +405,8 @@ function computerItems(
   const monitors: string[] = [];
   const vNorm = norm(v);
   if (v && !NOTHING.test(vNorm)) {
-    if (isLaptop && screenSize(v)) specs.Screen = screenSize(v)!;
-    else if (/[/#]/.test(v) && !MONITOR.test(vNorm)) specs.Board = v;
+    if (isLaptop && screenSize(v)) specs.Pantalla = screenSize(v)!;
+    else if (/[/#]/.test(v) && !MONITOR.test(vNorm)) specs.Placa = v;
     else monitors.push(...v.split("+").map(clean).filter(Boolean));
   }
 
@@ -414,23 +414,23 @@ function computerItems(
   const wNorm = norm(w);
   let ups: ItemRow | null = null;
   if (w && !NOTHING.test(wNorm)) {
-    if (/CARGADOR/.test(wNorm)) specs.Charger = titleCase(w);
+    if (/CARGADOR/.test(wNorm)) specs.Cargador = titleCase(w);
     else if (MONITOR.test(wNorm) && !monitors.length) monitors.push(w);
     else {
       const damaged = /DANAD/.test(wNorm);
       const ubm = splitBrandModel(wNorm.replace(/DANADO/, "").trim());
-      const what = /REGULADOR/.test(wNorm) ? "Voltage regulator" : "UPS";
+      const what = /REGULADOR/.test(wNorm) ? "Regulador de voltaje" : "UPS";
       ups = {
         ...blankItem(`${key}-UP`, n, section, file),
-        category: "UPS / Regulator",
+        category: "UPS / Regulador",
         brand: ubm.brand ?? "",
         model: ubm.brand ? (ubm.model ?? "").replace(/REGULADOR/i, "").trim() : "",
         description: describe(what, ubm.brand, null),
         branch,
         area: f.depart,
-        retired: damaged ? "yes" : "",
+        retired: damaged ? "sí" : "",
         condition: damaged ? "Dañado" : "",
-        notes: damaged ? `Was with ${key}` : "",
+        notes: damaged ? `Estaba con ${key}` : "",
       };
     }
   }
@@ -449,7 +449,7 @@ function computerItems(
         brand: mbm.brand ?? "",
         model: mbm.model ?? "",
         description: describe("Monitor", mbm.brand, mbm.model),
-        specs: size ? specsString({ Size: size }) : "",
+        specs: size ? specsString({ Tamaño: size }) : "",
         branch,
         area: f.depart,
         attachTo: key,
@@ -481,19 +481,19 @@ function parsePrinterRow(r: Reader, n: number, key: string, file: string, items:
   const placeBranch = branchIn(place);
   const year = type.match(/CONTRATO\s+(\d{4})/)?.[1];
   if (year) contracts.add(year);
-  const ownership = year ? "Leased" : /OUTS?OU?RC/.test(type) ? "Outsourced" : "Owned";
+  const ownership = year ? "Arrendado" : /OUTS?OU?RC/.test(type) ? "Tercerizado" : "Propio";
   const holder = damaged ? "" : placeBranch && norm(place) === norm(placeBranch) ? `Agencia ${placeBranch}` : place;
   items.push({
     ...blankItem(key, n, "printers", file),
-    category: "Printer",
+    category: "Impresora",
     brand: bm.brand ?? "",
     model: bm.model ?? "",
-    description: describe("Printer", bm.brand, bm.model),
+    description: describe("Impresora", bm.brand, bm.model),
     serial: bareSerial(r.get("Q")) ?? "",
     branch: placeBranch ?? "Guayaquil",
     area: placeBranch ? "" : damaged ? "" : place,
     holder,
-    retired: damaged ? "yes" : "",
+    retired: damaged ? "sí" : "",
     condition: damaged ? "Dañada" : "",
     ownership,
     contract: year ? PRINTER_CONTRACT(year) : "",
@@ -506,14 +506,14 @@ function parseDamagedPrinterRow(r: Reader, n: number, key: string, file: string,
   const bm = printerModel(r.get("C").replace(/\s*-\s*/g, " "));
   items.push({
     ...blankItem(key, n, "damaged", file),
-    category: "Printer",
+    category: "Impresora",
     brand: bm.brand ?? "",
     model: bm.model ?? "",
-    description: describe("Printer", bm.brand, bm.model),
+    description: describe("Impresora", bm.brand, bm.model),
     branch: branchIn(area) ?? "Guayaquil",
-    retired: "yes",
+    retired: "sí",
     condition: "Dañada",
-    notes: area ? `Was used by ${titleCase(area)}` : "",
+    notes: area ? `Lo usaba ${titleCase(area)}` : "",
   });
 }
 
@@ -524,15 +524,15 @@ function parseScannerRow(r: Reader, n: number, key: string, file: string, items:
   const maintenance = r.get("C");
   const date = excelDate(maintenance);
   const specs: Record<string, string> = {};
-  if (date) specs["Last maintenance"] = isoDay(date);
-  else if (/^\d{4}$/.test(maintenance)) specs["Last maintenance"] = maintenance;
-  else if (/REQUI?ER/i.test(maintenance)) specs.Maintenance = "Required";
+  if (date) specs["Último mantenimiento"] = isoDay(date);
+  else if (/^\d{4}$/.test(maintenance)) specs["Último mantenimiento"] = maintenance;
+  else if (/REQUI?ER/i.test(maintenance)) specs.Mantenimiento = "Requerido";
   items.push({
     ...blankItem(key, n, "scanners", file),
-    category: "Scanner",
+    category: "Escáner",
     brand: bm.brand ?? "",
     model: bm.model ?? "",
-    description: describe("Scanner", bm.brand, bm.model),
+    description: describe("Escáner", bm.brand, bm.model),
     specs: specsString(specs),
     branch: branchIn(r.get("K")) ?? "Guayaquil",
     holder: r.get("D"),
@@ -560,7 +560,7 @@ function parseLicenceRow(r: Reader, n: number, key: string, file: string, servic
   const billingMonths = /MENSUAL/i.test(renew) ? "1" : years ? String(Number(years) * 12) : date ? "12" : "";
   const price = cents(r.get("L"));
   services.push({
-    ...blankService(key, `${file} row ${n}`),
+    ...blankService(key, `${file} fila ${n}`),
     type,
     name: type === "LICENSE" && detail ? `${name} (${detail})` : name,
     identifier: name.match(/[a-z0-9-]+(\.[a-z0-9-]+)+/i)?.[0] ?? "",
@@ -569,8 +569,8 @@ function parseLicenceRow(r: Reader, n: number, key: string, file: string, servic
     billingMonths,
     renewsAt: isoDay(date),
     paymentMethod: r.get("M"),
-    status: /YA NO SE CONTRATA/i.test(norm(obs)) ? "Cancelled" : "Active",
-    details: type !== "LICENSE" && detail ? specsString({ Use: detail }) : "",
+    status: /YA NO SE CONTRATA/i.test(norm(obs)) ? "Cancelado" : "Activo",
+    details: type !== "LICENSE" && detail ? specsString({ Uso: detail }) : "",
     notes: obs,
   });
 }
@@ -578,10 +578,10 @@ function parseLicenceRow(r: Reader, n: number, key: string, file: string, servic
 // ---------- Miscellaneous equipment ----------
 
 const MISC_KINDS: [RegExp, string, string][] = [
-  [/^(SWICH|SWITCH)/, "Networking", "Switch"],
-  [/^ROUTER/, "Networking", "Router"],
-  [/^(CAMARA|DETECTOR|DETECTORES|VIDEOPORTERO|DVR)/, "CCTV / Security", ""],
-  [/^(DVD|PARLANTES|AUDIFONOS|DISIPADOR|TECLADO|MOUSE)/, "Peripheral", ""],
+  [/^(SWICH|SWITCH)/, "Redes", "Switch"],
+  [/^ROUTER/, "Redes", "Router"],
+  [/^(CAMARA|DETECTOR|DETECTORES|VIDEOPORTERO|DVR)/, "CCTV / Seguridad", ""],
+  [/^(DVD|PARLANTES|AUDIFONOS|DISIPADOR|TECLADO|MOUSE)/, "Periférico", ""],
 ];
 
 function parseMiscRow(r: Reader, n: number, key: string, file: string, items: ItemRow[]) {
@@ -603,7 +603,7 @@ function parseMiscRow(r: Reader, n: number, key: string, file: string, items: It
   for (let i = 1; i <= qty; i++) {
     items.push({
       ...blankItem(qty > 1 ? `${key}-${i}` : key, n, "misc", file),
-      category: kind?.[1] ?? "Other",
+      category: kind?.[1] ?? "Otro",
       brand: brand ?? "",
       model,
       description: clean(`${kind?.[2] && !name.startsWith(kind[2]) ? kind[2] + " " : ""}${name} ${brand ?? ""}`),
@@ -622,10 +622,10 @@ function dedupeSerials(items: ItemRow[], stats: ParseStats) {
   for (const it of items) if (it.serial) byserial.set(it.serial, [...(byserial.get(it.serial) ?? []), it]);
   for (const [serial, list] of byserial) {
     if (list.length < 2) continue;
-    stats.warnings.push(`Serial ${serial} appears on ${list.map((i) => i.key).join(", ")}; cleared on all of them.`);
+    stats.warnings.push(`La serie ${serial} aparece en ${list.map((i) => i.key).join(", ")}; se borró en todos.`);
     for (const it of list) {
       it.serial = "";
-      it.notes = clean(`${it.notes} Serial ${serial} was repeated in the sheet.`);
+      it.notes = clean(`${it.notes} La serie ${serial} estaba repetida en la hoja.`);
     }
   }
 }

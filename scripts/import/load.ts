@@ -1,10 +1,10 @@
 /**
- * Step 2 of the import: load the reviewed workbook into the database.
+ * Paso 2 de la importación: carga el libro revisado en la base de datos.
  *
- *   npm run import:load -- --dry-run          check everything against a throwaway copy of the database
- *   npm run import:load                       import for real (a backup of the database is made first)
+ *   npm run import:load -- --dry-run          lo revisa todo contra una copia desechable de la base de datos
+ *   npm run import:load                       importa de verdad (antes se respalda la base de datos)
  *
- * Options: --file import/review.xlsx, --user <admin email>, --allow-nonempty.
+ * Opciones: --file import/review.xlsx, --user <correo del administrador>, --allow-nonempty.
  */
 import { copyFileSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -12,7 +12,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { readReview } from "./review";
 
-/** Resolves DATABASE_URL (file:./dev.db, relative to prisma/) to a file path. */
+/** Convierte DATABASE_URL (file:./dev.db, relativa a prisma/) en una ruta de archivo. */
 function databaseFile(): string {
   if (!process.env.DATABASE_URL) {
     try {
@@ -22,12 +22,12 @@ function databaseFile(): string {
     }
   }
   const url = process.env.DATABASE_URL ?? "";
-  if (!url.startsWith("file:")) throw new Error(`DATABASE_URL must point to a SQLite file, got "${url}"`);
+  if (!url.startsWith("file:")) throw new Error(`DATABASE_URL debe apuntar a un archivo SQLite; se recibió "${url}"`);
   const path = url.slice("file:".length).split("?")[0];
   return isAbsolute(path) ? path : resolve("prisma", path);
 }
 
-const euros = (cents: number) => (cents / 100).toFixed(2);
+
 
 async function main() {
   const { values } = parseArgs({
@@ -40,11 +40,11 @@ async function main() {
   });
   const dryRun = values["dry-run"]!;
   const reviewPath = resolve(values.file!);
-  if (!existsSync(reviewPath)) throw new Error(`${reviewPath} not found. Run npm run import:extract first.`);
+  if (!existsSync(reviewPath)) throw new Error(`No se encontró ${reviewPath}. Ejecute primero npm run import:extract.`);
   const review = await readReview(reviewPath);
 
   const dbFile = databaseFile();
-  if (!existsSync(dbFile)) throw new Error(`Database ${dbFile} not found. Run the migrations first.`);
+  if (!existsSync(dbFile)) throw new Error(`No se encontró la base de datos ${dbFile}. Ejecute primero las migraciones.`);
   let target = dbFile;
   if (dryRun) {
     // Load into a throwaway copy: the real database is never opened for writing.
@@ -53,30 +53,32 @@ async function main() {
   } else {
     const backup = join(dirname(dbFile), `${new Date().toISOString().replace(/[:.]/g, "-")}-before-import.db.bak`);
     copyFileSync(dbFile, backup);
-    console.log(`Backup: ${backup}`);
+    console.log(`Respaldo: ${backup}`);
   }
   // The Prisma client reads DATABASE_URL when it is created, so set it before loading the app code.
   process.env.DATABASE_URL = `file:${target.replaceAll("\\", "/")}`;
   const { loadReview, LoadError } = await import("./loader");
   const { db } = await import("../../src/lib/db");
+  const { formatCents } = await import("../../src/lib/format");
+  const { SERVICE_TYPE_LABEL, STATUS_LABEL } = await import("../../src/lib/labels");
 
   try {
     const s = await loadReview(review, { userEmail: values.user, allowNonempty: values["allow-nonempty"] });
-    console.log(dryRun ? "\nDRY RUN: nothing was saved. This is what the import would do:\n" : "\nImported:\n");
-    console.log(`  People         ${s.people.created} new, ${s.people.updated} updated`);
-    console.log(`  Branches       ${s.branches}   Departments ${s.departments}   Locations ${s.locations}   Vendors ${s.vendors}`);
-    console.log(`  Items          ${s.items}  (${s.attached} attached to a PC; ${s.skipped} skipped, ${s.merged} merged)`);
+    console.log(dryRun ? "\nSIMULACRO: no se guardó nada. Esto es lo que haría la importación:\n" : "\nImportado:\n");
+    console.log(`  Personas       ${s.people.created} nuevas, ${s.people.updated} actualizadas`);
+    console.log(`  Sucursales     ${s.branches}   Departamentos ${s.departments}   Ubicaciones ${s.locations}   Proveedores ${s.vendors}`);
+    console.log(`  Equipos        ${s.items}  (${s.attached} vinculados a un PC; ${s.skipped} omitidos, ${s.merged} unidos)`);
     for (const [k, v] of Object.entries(s.itemsByCategory).sort((a, b) => b[1] - a[1])) console.log(`    ${k.padEnd(18)} ${v}`);
-    console.log(`  By status      ${Object.entries(s.itemsByStatus).map(([k, v]) => `${k} ${v}`).join(", ")}`);
-    console.log(`  Services       ${s.services}  (${Object.entries(s.servicesByType).map(([k, v]) => `${k} ${v}`).join(", ")})`);
-    console.log(`  Monthly spend  ${euros(s.monthlyCents)} (active services)`);
-    if (s.warnings.length) console.log(`\nWarnings:\n${s.warnings.map((w) => `  - ${w}`).join("\n")}`);
+    console.log(`  Por estado     ${Object.entries(s.itemsByStatus).map(([k, v]) => `${STATUS_LABEL[k as keyof typeof STATUS_LABEL] ?? k} ${v}`).join(", ")}`);
+    console.log(`  Servicios      ${s.services}  (${Object.entries(s.servicesByType).map(([k, v]) => `${SERVICE_TYPE_LABEL[k as keyof typeof SERVICE_TYPE_LABEL] ?? k} ${v}`).join(", ")})`);
+    console.log(`  Gasto mensual  ${formatCents(s.monthlyCents)} (servicios activos)`);
+    if (s.warnings.length) console.log(`\nAdvertencias:\n${s.warnings.map((w) => `  - ${w}`).join("\n")}`);
   } catch (e) {
     if (e instanceof LoadError) {
-      console.error(`\nNothing was imported. Fix these in ${reviewPath}:\n${e.problems.map((p) => `  - ${p}`).join("\n")}`);
+      console.error(`\nNo se importó nada. Corrija esto en ${reviewPath}:\n${e.problems.map((p) => `  - ${p}`).join("\n")}`);
       process.exitCode = 1;
     } else {
-      if (!dryRun) console.error("\nThe import stopped part-way. Restore the backup above before trying again.");
+      if (!dryRun) console.error("\nLa importación se detuvo a medias. Restaure el respaldo indicado arriba antes de volver a intentarlo.");
       throw e;
     }
   } finally {

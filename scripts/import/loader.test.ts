@@ -7,7 +7,7 @@ import { db } from "../../src/lib/db";
 import { resetDb } from "../../test/reset-db";
 import { extract } from "./extract-core";
 import { FAKE_SECRET, inventoryRows, lineSheets } from "./fixtures";
-import { loadReview, LoadError } from "./loader";
+import { importCategory, loadReview, LoadError, parseMatch } from "./loader";
 import { writeReview, type Review } from "./review";
 
 const tmp = mkdtempSync(join(tmpdir(), "techdex-load-test-"));
@@ -24,7 +24,7 @@ const PEOPLE = [
 function reviewed(): Review {
   const { review } = extract(inventoryRows(), lineSheets(), PEOPLE, { inventory: "inv.xlsx", lines: "lines.xlsx" });
   for (const h of review.holders) {
-    if (!h.match) h.match = /AGENCIA/i.test(h.holder) ? "department:Sistemas" : "storage";
+    if (!h.match) h.match = /AGENCIA/i.test(h.holder) ? "departamento:Sistemas" : "bodega";
   }
   return review;
 }
@@ -45,17 +45,17 @@ describe("loadReview", () => {
     const pedro = await db.person.findUniqueOrThrow({ where: { email: "pedro@x.com" }, include: { department: true, branch: true } });
     expect(pedro).toMatchObject({ jobTitle: "Contador", department: { name: "Contabilidad" }, branch: { name: "Guayaquil" } });
     const pc = await db.item.findFirstOrThrow({
-      where: { category: { name: "Desktop" }, assignments: { some: { personId: pedro.id, endedAt: null } } },
+      where: { category: { name: "Escritorio" }, assignments: { some: { personId: pedro.id, endedAt: null } } },
       include: { attached: true, events: { orderBy: { createdAt: "asc" } }, location: true },
     });
     expect(pc.assetTag).toMatch(/^DT-\d{4}$/);
     expect(pc.location?.name).toBe("Contabilidad");
     expect(pc.events.map((e) => e.type)).toEqual(["IMPORTED", "ASSIGNED", "ATTACHED", "ATTACHED"]);
-    expect(pc.events[0].notes).toBe("Imported from inv.xlsx row 2");
+    expect(pc.events[0].notes).toBe("Importado desde inv.xlsx fila 2");
     expect(pc.attached.map((a) => a.status)).toEqual(["IN_USE", "IN_USE"]);
 
     // Storage, retired, leased.
-    const clone = await db.item.findFirstOrThrow({ where: { description: "Desktop (clone, Gigabyte board)" } });
+    const clone = await db.item.findFirstOrThrow({ where: { description: "Escritorio (clon, placa Gigabyte)" } });
     expect(clone.status).toBe("IN_STORAGE");
     const damagedUps = await db.item.findFirstOrThrow({ where: { condition: "Dañado" } });
     expect(damagedUps).toMatchObject({ status: "RETIRED", attachedToId: null });
@@ -85,11 +85,36 @@ describe("loadReview", () => {
     const err = await loadReview(review).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(LoadError);
     const problems = (err as LoadError).problems.join("\n");
-    expect(problems).toContain('unknown category "Spaceship"');
-    expect(problems).toContain('holder "PEDRO PRUEBA" has no match');
-    expect(problems).toContain("nobody@x.com, who is not in the People sheet");
+    expect(problems).toContain('categoría desconocida "Spaceship"');
+    expect(problems).toContain('responsable "PEDRO PRUEBA" no tiene correspondencia');
+    expect(problems).toContain("nobody@x.com, que no está en la hoja Personas");
     expect(await db.item.count()).toBe(0);
     expect(await db.person.count()).toBe(0);
+  });
+
+  it("accepts the earlier English values and reuses categories by prefix", async () => {
+    expect(parseMatch("person:A@x.com")).toEqual({ kind: "person", email: "a@x.com" });
+    expect(parseMatch("department: Caja")).toEqual({ kind: "department", name: "Caja" });
+    expect(parseMatch("storage")).toEqual({ kind: "storage" });
+    expect(parseMatch("bodega")).toEqual({ kind: "storage" });
+    expect(parseMatch("someone")).toBe("invalid");
+    expect(importCategory("Laptop")).toEqual({ name: "Portátil", prefix: "LT" });
+    expect(importCategory("portatil")).toEqual({ name: "Portátil", prefix: "LT" });
+    expect(importCategory("Spaceship")).toBeNull();
+
+    // A database seeded with the English names keeps them; English values still load.
+    await db.category.create({ data: { name: "Desktop", prefix: "DT" } });
+    const review = reviewed();
+    for (const i of review.items) {
+      if (i.ownership === "Propio") i.ownership = "Owned";
+      if (i.retired) i.retired = "yes";
+    }
+    for (const s of review.services) if (s.status === "Activo") s.status = "Active";
+    for (const h of review.holders) h.match = h.match.replace(/^persona:/, "person:").replace(/^departamento:/, "department:").replace(/^bodega$/, "storage");
+    await loadReview(review);
+    expect(await db.category.count({ where: { prefix: "DT" } })).toBe(1);
+    expect(await db.item.count({ where: { category: { name: "Desktop" } } })).toBeGreaterThan(0);
+    expect(await db.item.count({ where: { status: "RETIRED" } })).toBeGreaterThan(0);
   });
 
   it("refuses a database that already has items, unless allowed", async () => {
@@ -101,11 +126,11 @@ describe("loadReview", () => {
     const review = reviewed();
     const dup = review.items.find((i) => i.key === "INV-5")!;
     dup.mergeInto = "INV-3";
-    review.items.find((i) => i.key === "INV-31")!.skip = "yes";
+    review.items.find((i) => i.key === "INV-31")!.skip = "sí";
     const s = await loadReview(review);
     expect(s).toMatchObject({ merged: 1, skipped: 1 });
-    const kept = await db.itemEvent.findFirstOrThrow({ where: { type: "IMPORTED", notes: { contains: "inv.xlsx row 3" } } });
-    expect(kept.notes).toContain("Also listed in inv.xlsx row 5");
+    const kept = await db.itemEvent.findFirstOrThrow({ where: { type: "IMPORTED", notes: { contains: "inv.xlsx fila 3" } } });
+    expect(kept.notes).toContain("También figura en inv.xlsx fila 5");
     expect(await db.item.count({ where: { serialNumber: "SN0000001A" } })).toBe(0);
   });
 });
@@ -118,8 +143,8 @@ describe("import:load --dry-run", () => {
       env: { ...process.env, DATABASE_URL: "file:./test.db" },
       encoding: "utf8",
     });
-    expect(out).toContain("DRY RUN: nothing was saved");
-    expect(out).toMatch(/Items\s+\d+/);
+    expect(out).toContain("SIMULACRO: no se guardó nada");
+    expect(out).toMatch(/Equipos\s+\d+/);
     expect(await db.item.count()).toBe(0);
     expect(await db.person.count()).toBe(0);
   }, 60_000);
