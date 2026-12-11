@@ -20,7 +20,7 @@ import {
 } from "./actas";
 import { db } from "./db";
 import { assignItem, attachItem, createItem, detachItem, DomainError, unassignItem } from "./inventory";
-import { readStoredFile, saveFile, sniffType, storageRoot, tryReadStoredFile } from "./storage";
+import { imageSize, letterheadMode, readStoredFile, saveFile, sniffType, storageRoot, tryReadStoredFile } from "./storage";
 import {
   COMPANY_PLACEHOLDER,
   companySchema,
@@ -360,5 +360,44 @@ describe("schemas", () => {
     const many = JSON.stringify(Array.from({ length: 21 }, (_, i) => ({ itemId: `i${i}`, condition: "BUENO" })));
     expect(deliveryActaSchema.safeParse({ issuedAt: "2026-03-01", rows: many }).success).toBe(false);
     expect(deliveryActaSchema.parse({ issuedAt: "2026-03-01", workMode: "", rows: '[{"itemId":"x","condition":"NUEVO"}]' }).workMode).toBeUndefined();
+  });
+});
+
+describe("letterhead layout", () => {
+  const png = (w: number, h: number) => {
+    const b = new Uint8Array(24);
+    b.set(PNG.subarray(0, 8));
+    new DataView(b.buffer).setUint32(16, w);
+    new DataView(b.buffer).setUint32(20, h);
+    return b;
+  };
+  // Minimal JPEG: SOI, an APP0 segment, then a SOF0 frame header with height 2105 and width 1488.
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x00, 0x00, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x08, 0x39, 0x05, 0xd0, 0x03]);
+
+  it("reads image sizes from PNG and JPEG headers", () => {
+    expect(imageSize(png(762, 291))).toEqual({ width: 762, height: 291 });
+    expect(imageSize(jpeg)).toEqual({ width: 1488, height: 2105 });
+    expect(imageSize(PDF)).toBeNull();
+  });
+
+  it("prints A4 portrait images as a full page and anything else as a header logo", () => {
+    expect(letterheadMode({ width: 1488, height: 2105 })).toBe("page");
+    expect(letterheadMode({ width: 762, height: 291 })).toBe("logo");
+    expect(letterheadMode({ width: 2105, height: 1488 })).toBe("logo");
+    expect(letterheadMode(null)).toBe("logo");
+  });
+
+  it("renders with a logo", async () => {
+    const pdf = await renderActaPdf(
+      {
+        version: 1, type: "RETURN", number: "DV-2026-0001", issuedAt: new Date().toISOString(),
+        company: { legalName: "MED-EC S.A." }, person: { name: "Ana" }, signer: { name: "Allan" }, rows: [],
+      },
+      Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+        "base64",
+      ),
+    );
+    expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
   });
 });

@@ -13,7 +13,7 @@ import {
 } from "./acta-text";
 import { dayPhrase, type ActaSnapshot, type DeliverySnapshot, type ReturnSnapshot } from "./actas";
 import { formatLongDate } from "./format";
-import { sniffType } from "./storage";
+import { imageSize, letterheadMode, sniffType } from "./storage";
 import { ACTA_ACCESSORIES, ACTA_ACCESSORY_LABEL, ACTA_CONDITION_LABEL, WORK_MODE_LABEL } from "./labels";
 
 // A4 in points, with the margins of the company's Word format (twips / 20), so text clears the letterhead's bands.
@@ -35,6 +35,8 @@ const s = StyleSheet.create({
     color: "#111",
   },
   letterhead: { position: "absolute", top: 0, left: 0, width: PAGE.width, height: PAGE.height },
+  // A logo sits in the header band above the text (which starts at MARGIN.top).
+  logo: { position: "absolute", top: 40, left: MARGIN.left },
   footer: { position: "absolute", bottom: 68, left: MARGIN.left, right: MARGIN.right, fontSize: 8, textAlign: "right", color: "#444" },
   title: { fontFamily: "Helvetica-Bold", fontSize: 12.5, textAlign: "center", marginBottom: 4 },
   meta: { fontSize: 9, textAlign: "center", marginBottom: 10, color: "#333" },
@@ -136,11 +138,28 @@ function Signature({ title, lines }: { title: string; lines: [string, string][] 
   );
 }
 
-function Frame({ letterhead, children }: { letterhead: string | null; children: ReactNode }) {
+/** The letterhead as printed: a full-page background, or a logo sized to fit the header without distortion. */
+type Letterhead = { src: string; mode: "page" } | { src: string; mode: "logo"; width: number; height: number };
+
+const LOGO_MAX = { width: 190, height: 70 };
+
+function toLetterhead(bytes: Buffer | null): Letterhead | null {
+  const kind = bytes ? sniffType(bytes) : null;
+  if (!bytes || !kind) return null;
+  const src = `data:${kind.mime};base64,${bytes.toString("base64")}`;
+  const size = imageSize(bytes);
+  if (letterheadMode(size) === "page" || !size) return { src, mode: "page" };
+  const scale = Math.min(LOGO_MAX.width / size.width, LOGO_MAX.height / size.height);
+  return { src, mode: "logo", width: size.width * scale, height: size.height * scale };
+}
+
+function Frame({ letterhead, children }: { letterhead: Letterhead | null; children: ReactNode }) {
   return (
     <Page size="A4" style={s.page}>
       {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image, not an HTML img */}
-      {letterhead ? <Image fixed src={letterhead} style={s.letterhead} /> : null}
+      {letterhead?.mode === "page" ? <Image fixed src={letterhead.src} style={s.letterhead} /> : null}
+      {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image, not an HTML img */}
+      {letterhead?.mode === "logo" ? <Image fixed src={letterhead.src} style={[s.logo, { width: letterhead.width, height: letterhead.height }]} /> : null}
       {children}
       <Text style={s.footer} fixed render={({ pageNumber, totalPages }) => `Página ${pageNumber} de ${totalPages}`} />
     </Page>
@@ -188,7 +207,7 @@ function PersonBlock({ snap, extra = [] }: { snap: ActaSnapshot; extra?: [string
   );
 }
 
-function DeliveryActa({ snap, letterhead }: { snap: DeliverySnapshot; letterhead: string | null }) {
+function DeliveryActa({ snap, letterhead }: { snap: DeliverySnapshot; letterhead: Letterhead | null }) {
   const company = snap.company.legalName;
   const rows = snap.rows;
   const allNew = rows.every((r) => r.condition === "NUEVO");
@@ -289,7 +308,7 @@ function DeliveryActa({ snap, letterhead }: { snap: DeliverySnapshot; letterhead
   );
 }
 
-function ReturnActa({ snap, letterhead }: { snap: ReturnSnapshot; letterhead: string | null }) {
+function ReturnActa({ snap, letterhead }: { snap: ReturnSnapshot; letterhead: Letterhead | null }) {
   const company = snap.company.legalName;
   const rows = snap.rows;
   return (
@@ -360,8 +379,7 @@ function ReturnActa({ snap, letterhead }: { snap: ReturnSnapshot; letterhead: st
 
 /** Renders an acta from its frozen snapshot; the letterhead is optional. */
 export async function renderActaPdf(snapshot: ActaSnapshot, letterheadBytes: Buffer | null): Promise<Buffer> {
-  const kind = letterheadBytes ? sniffType(letterheadBytes) : null;
-  const letterhead = letterheadBytes && kind ? `data:${kind.mime};base64,${letterheadBytes.toString("base64")}` : null;
+  const letterhead = toLetterhead(letterheadBytes);
   const doc =
     snapshot.type === "DELIVERY" ? (
       <DeliveryActa snap={snapshot} letterhead={letterhead} />

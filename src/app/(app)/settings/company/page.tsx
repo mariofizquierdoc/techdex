@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireUser } from "@/lib/authz";
 import { db } from "@/lib/db";
+import { imageSize, letterheadMode, tryReadStoredFile } from "@/lib/storage";
 import { COMPANY_PLACEHOLDER } from "@/lib/validation";
 import { CompanyForm, LetterheadForm } from "./company-form";
 
@@ -11,6 +12,8 @@ export default async function CompanyPage() {
   const user = await requireUser();
   if (user.role !== "ADMIN") redirect("/");
   const c = await db.companySettings.findUnique({ where: { id: 1 } });
+  const letterhead = await tryReadStoredFile(c?.letterheadPath);
+  const mode = letterhead ? letterheadMode(imageSize(letterhead)) : null;
 
   return (
     <div className="mx-auto grid max-w-2xl gap-4">
@@ -40,10 +43,13 @@ export default async function CompanyPage() {
       <Card>
         <CardHeader>
           <CardTitle>Membrete</CardTitle>
-          <CardDescription>Fondo de cada página del acta: logotipo arriba y datos de contacto abajo.</CardDescription>
+          <CardDescription>
+            Una imagen A4 vertical (como el membrete del formato de Word) se imprime detrás de cada página completa. Cualquier
+            otra imagen, como un logotipo, se imprime en el encabezado con sus proporciones.
+          </CardDescription>
         </CardHeader>
         <CardContent>
-          <LetterheadForm hasLetterhead={!!c?.letterheadPath} version={c?.updatedAt.getTime().toString() ?? "0"} />
+          <LetterheadForm mode={mode} version={c?.updatedAt.getTime().toString() ?? "0"} />
         </CardContent>
       </Card>
     </div>

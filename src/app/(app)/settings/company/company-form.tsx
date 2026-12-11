@@ -62,18 +62,27 @@ export function CompanyForm({ company }: { company: Company }) {
   );
 }
 
-export function LetterheadForm({ hasLetterhead, version }: { hasLetterhead: boolean; version: string }) {
+/** mode: how the current image prints ("page" background or header "logo"); null when there is none. */
+export function LetterheadForm({ mode, version }: { mode: "page" | "logo" | null; version: string }) {
+  const hasLetterhead = mode !== null;
   const formRef = React.useRef<HTMLFormElement>(null);
   const { state, onSubmit, pending } = useFormAction(uploadLetterheadAction, {} as ActionState);
   useToastOnOk(state, () => formRef.current?.reset());
   return (
     <div className="grid gap-4 sm:grid-cols-[180px_1fr]">
-      <div className="flex aspect-[210/297] items-center justify-center overflow-hidden rounded-md border bg-muted/40">
-        {hasLetterhead ? (
-          // eslint-disable-next-line @next/next/no-img-element -- served by our own authenticated route
-          <img src={`/settings/company/letterhead?v=${version}`} alt="Membrete actual" className="h-full w-full object-cover" />
-        ) : (
-          <span className="px-3 text-center text-xs text-muted-foreground">Sin membrete</span>
+      <div className="grid content-start gap-1.5">
+        <div className="flex aspect-[210/297] items-center justify-center overflow-hidden rounded-md border bg-muted/40 p-1">
+          {hasLetterhead ? (
+            // eslint-disable-next-line @next/next/no-img-element -- served by our own authenticated route
+            <img src={`/settings/company/letterhead?v=${version}`} alt="Membrete actual" className="max-h-full max-w-full object-contain" />
+          ) : (
+            <span className="px-3 text-center text-xs text-muted-foreground">Sin membrete</span>
+          )}
+        </div>
+        {mode && (
+          <p className="text-xs text-muted-foreground">
+            {mode === "page" ? "Se imprime como fondo de página completa." : "Se imprime como logotipo en el encabezado."}
+          </p>
         )}
       </div>
       <form ref={formRef} onSubmit={onSubmit} className="grid content-start gap-3">
@@ -81,7 +90,7 @@ export function LetterheadForm({ hasLetterhead, version }: { hasLetterhead: bool
           label={hasLetterhead ? "Reemplazar membrete" : "Subir membrete"}
           htmlFor="file"
           error={state.fieldErrors?.file}
-          hint="Imagen JPG o PNG de una página A4 completa (vertical), hasta 5 MB. Se imprime detrás de cada página del acta."
+          hint="JPG o PNG, hasta 5 MB: el membrete de página A4 completa, o solo el logotipo."
         >
           <Input id="file" name="file" type="file" accept="image/jpeg,image/png" required />
         </Field>

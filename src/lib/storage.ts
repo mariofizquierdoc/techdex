@@ -60,3 +60,33 @@ export async function deleteStoredFile(relPath: string | null | undefined): Prom
   if (!relPath) return;
   await rm(resolveInside(relPath), { force: true });
 }
+
+/** Pixel size of a PNG or JPEG, read from its header; null for anything else or a damaged file. */
+export function imageSize(bytes: Uint8Array): { width: number; height: number } | null {
+  const kind = sniffType(bytes);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (kind?.ext === "png" && bytes.length >= 24) return { width: view.getUint32(16), height: view.getUint32(20) };
+  if (kind?.ext === "jpg") {
+    // Walk the JPEG segments to the frame header (SOF0–SOF15, except DHT/JPG/DAC markers C4, C8, CC).
+    let i = 2;
+    while (i + 9 < bytes.length && bytes[i] === 0xff) {
+      const marker = bytes[i + 1];
+      const length = view.getUint16(i + 2);
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+        return { width: view.getUint16(i + 7), height: view.getUint16(i + 5) };
+      }
+      i += 2 + length;
+    }
+  }
+  return null;
+}
+
+/**
+ * How a letterhead image is printed: an A4-shaped portrait image (height/width ≈ 1.41) covers the whole page behind
+ * the text, like the Word format; anything else (a logo) goes in the page header at its own proportions.
+ */
+export function letterheadMode(size: { width: number; height: number } | null): "page" | "logo" {
+  if (!size || size.width <= 0) return "logo";
+  const ratio = size.height / size.width;
+  return ratio > 1.3 && ratio < 1.55 ? "page" : "logo";
+}

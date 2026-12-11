@@ -69,7 +69,8 @@ Todo cambio de estado, responsable, ubicación o condición pasa por `src/lib/in
 
 ## Actas de entrega y devolución
 1. **Configurar** (una vez, como administrador): complete **Configuración › Empresa** (razón social, RUC, contacto)
-   y suba el membrete: una imagen A4 vertical que se imprime detrás de cada página. En **Usuarios**, defina el
+   y suba el membrete: una imagen A4 vertical se imprime detrás de cada página (como el formato de Word); cualquier
+   otra imagen, como un logotipo, se imprime en el encabezado con sus proporciones. En **Usuarios**, defina el
    cargo de cada administrador; se imprime como quien entrega o recibe. Registre la cédula de cada persona en
    **Personas** (si falta, el acta deja una línea para escribirla a mano).
 2. **Entrega**: en la ficha del equipo, **Asignación actual › Generar acta de entrega**. Un formulario, ya lleno con
