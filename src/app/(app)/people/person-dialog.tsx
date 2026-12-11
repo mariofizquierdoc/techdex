@@ -15,6 +15,7 @@ type PersonRef = {
   name: string;
   email: string;
   jobTitle: string | null;
+  nationalId: string | null;
   departmentId: string | null;
   branchId: string | null;
 };
@@ -47,6 +48,9 @@ export function PersonDialog({ person, departments, branches }: { person?: Perso
           </Field>
           <Field label="Cargo" htmlFor="jobTitle" error={s.fieldErrors?.jobTitle} hint="Se copia en cada nueva asignación">
             <Input id="jobTitle" name="jobTitle" defaultValue={person?.jobTitle ?? ""} placeholder="Diseñador" />
+          </Field>
+          <Field label="Cédula / pasaporte" htmlFor="nationalId" error={s.fieldErrors?.nationalId} hint="Se imprime en las actas de entrega">
+            <Input id="nationalId" name="nationalId" defaultValue={person?.nationalId ?? ""} maxLength={20} autoComplete="off" />
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Departamento" htmlFor="departmentId" error={s.fieldErrors?.departmentId}>

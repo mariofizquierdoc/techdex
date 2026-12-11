@@ -86,7 +86,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                   <TableCell>
                     <div className="flex justify-end gap-1">
                       <PersonDialog
-                        person={{ id: p.id, name: p.name, email: p.email, jobTitle: p.jobTitle, departmentId: p.departmentId, branchId: p.branchId }}
+                        person={{ id: p.id, name: p.name, email: p.email, jobTitle: p.jobTitle, nationalId: p.nationalId, departmentId: p.departmentId, branchId: p.branchId }}
                         {...options}
                       />
                       <ToggleActiveButton person={p} />

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import type { Role } from "@prisma/client";
-import { KeyRoundIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { KeyRoundIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { ActionDialog } from "@/components/action-dialog";
 import { ConfirmAction } from "@/components/confirm-button";
@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ROLE_LABEL } from "@/lib/labels";
-import { createUserAction, deleteUserAction, resetPasswordAction, setUserRoleAction } from "../actions";
+import { createUserAction, deleteUserAction, resetPasswordAction, setUserJobTitleAction, setUserRoleAction } from "../actions";
 
 
 export function CreateUserDialog() {
@@ -34,6 +34,9 @@ export function CreateUserDialog() {
           </Field>
           <Field label="Correo *" htmlFor="email" error={s.fieldErrors?.email}>
             <Input id="email" name="email" type="email" required />
+          </Field>
+          <Field label="Cargo" htmlFor="jobTitle" error={s.fieldErrors?.jobTitle} hint="Se imprime en las actas que firma">
+            <Input id="jobTitle" name="jobTitle" maxLength={100} placeholder="Soporte Técnico" />
           </Field>
           <Field label="Rol *" htmlFor="role" error={s.fieldErrors?.role}>
             <Select name="role" defaultValue="VIEWER">
@@ -80,6 +83,28 @@ export function RoleSelect({ userId, role, disabled }: { userId: string; role: R
         ))}
       </SelectContent>
     </Select>
+  );
+}
+
+export function JobTitleDialog({ user }: { user: { id: string; name: string; jobTitle: string | null } }) {
+  return (
+    <ActionDialog
+      title={`Cargo de ${user.name}`}
+      description="Se imprime como cargo de quien entrega o recibe en las actas."
+      trigger={
+        <Button variant="ghost" size="icon-sm" aria-label={`Editar cargo de ${user.name}`} title="Editar cargo">
+          <PencilIcon />
+        </Button>
+      }
+      action={setUserJobTitleAction.bind(null, user.id)}
+      submitLabel="Guardar"
+    >
+      {(s) => (
+        <Field label="Cargo" htmlFor="jobTitle" error={s.fieldErrors?.jobTitle}>
+          <Input id="jobTitle" name="jobTitle" defaultValue={user.jobTitle ?? ""} maxLength={100} autoFocus />
+        </Field>
+      )}
+    </ActionDialog>
   );
 }
 

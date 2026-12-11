@@ -17,6 +17,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { href: "/items", label: "Equipos" },
     { href: "/services", label: "Servicios" },
     { href: "/people", label: "Personas" },
+    { href: "/actas", label: "Actas" },
   ];
   const settings =
     user.role === "ADMIN"
@@ -27,6 +28,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           { href: "/settings/departments", label: "Departamentos" },
           { href: "/settings/vendors", label: "Proveedores" },
           { href: "/settings/users", label: "Usuarios" },
+          { href: "/settings/company", label: "Empresa" },
         ]
       : [];
 
