@@ -77,7 +77,11 @@ async function main() {
     departments[name] = (await db.department.upsert({ where: { name }, update: {}, create: { name } })).id;
   }
 
-  // Sample data only on an empty inventory, so re-running the seed is safe.
+  // Sample data only on an empty inventory, so re-running the seed is safe; never in production installs.
+  if (process.env.SEED_SAMPLE_DATA === "false") {
+    console.log("SEED_SAMPLE_DATA=false: se omitieron los datos de ejemplo.");
+    return;
+  }
   if ((await db.item.count()) > 0) {
     console.log("Ya existen equipos; se omitieron los datos de ejemplo.");
     return;
