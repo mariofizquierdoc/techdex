@@ -129,12 +129,15 @@ antivirus, licencias y claves de activación). Toda celda que parezca una contra
 IP se descarta y solo se cuenta. techdex nunca guarda contraseñas.
 
 ## Despliegue (intranet en Windows Server)
+Para AWS Lightsail (Ubuntu, HTTPS y acceso solo desde la oficina, respaldos en S3), siga
+[docs/despliegue-aws-lightsail.md](docs/despliegue-aws-lightsail.md).
+
 1. Instale Node.js LTS y [NSSM](https://nssm.cc).
 2. En la carpeta del proyecto: `npm ci`, cree `.env` (defina `DATABASE_URL="file:./prod.db"`, un `AUTH_SECRET`
    nuevo, `AUTH_TRUST_HOST=true`, `AUTH_URL`, contraseñas fuertes para el seed y `STORAGE_DIR` con una ruta
    absoluta fuera de la carpeta de la aplicación, p. ej. `D:\techdex-data\storage`, donde la cuenta del servicio
    pueda escribir), y luego
-   `npx prisma migrate deploy`, `npm run db:seed` (solo la primera vez), `npm run build`.
+   `npx prisma migrate deploy`, `npm run db:seed` (solo la primera vez; con `SEED_SAMPLE_DATA="false"` en `.env` no crea datos de ejemplo), `npm run build`.
 3. Ejecútelo como servicio: `nssm install techdex "C:\Program Files\nodejs\npm.cmd" "start -- -p 3000"`,
    defina su `AppDirectory` como la carpeta del proyecto y luego `nssm start techdex`.
 4. Publíquelo: abra el puerto TCP 3000 en el Firewall de Windows o, mejor, ponga IIS con URL Rewrite + ARR delante
