@@ -75,9 +75,13 @@ model User {
   name          String
   passwordHash  String
   role          Role           @default(VIEWER)
+  /// Job title printed as the company signer on actas ("Entregado por").
+  jobTitle      String?
   createdAt     DateTime       @default(now())
   events        ItemEvent[]    @relation("EventAuthor")
   serviceEvents ServiceEvent[] @relation("ServiceEventAuthor")
+  actasCreated  Acta[]         @relation("ActaAuthor")
+  actasSigned   Acta[]         @relation("ActaSignedUploader")
 }
 
 /// People items can be assigned to.
@@ -87,6 +91,8 @@ model Person {
   email         String         @unique
   /// Current job title; copied onto each Assignment at hand-over.
   jobTitle      String?
+  /// Cédula or passport number, printed on actas.
+  nationalId    String?        @unique
   departmentId  String?
   department    Department?    @relation(fields: [departmentId], references: [id])
   branchId      String?
@@ -97,6 +103,7 @@ model Person {
   events        ItemEvent[]
   services      Service[]
   serviceEvents ServiceEvent[]
+  actas         Acta[]
 
   @@index([departmentId])
   @@index([branchId])
@@ -177,6 +184,7 @@ model Item {
   updatedAt          DateTime     @updatedAt
   assignments        Assignment[]
   events             ItemEvent[]
+  actaItems          ActaItem[]
 
   @@index([status])
   @@index([categoryId])
@@ -204,6 +212,7 @@ model Assignment {
   endedAt      DateTime?
   createdAt    DateTime    @default(now())
   events       ItemEvent[]
+  actas        Acta[]
 
   @@index([itemId, endedAt])
   @@index([personId, endedAt])
@@ -317,4 +326,75 @@ model ServiceEvent {
   createdAt     DateTime         @default(now())
 
   @@index([serviceId, occurredAt])
+}
+
+/// Single row (id = 1): company data printed on actas.
+model CompanySettings {
+  id             Int      @id @default(1)
+  legalName      String
+  ruc            String?
+  address        String?
+  /// Fallback for "Lugar" when the person has no branch.
+  city           String?
+  /// Who to report damage or loss to, e.g. "Soporte Técnico, soporte@empresa.com".
+  itContact      String?
+  /// Letterhead image printed behind every page, relative to STORAGE_DIR.
+  letterheadPath String?
+  updatedAt      DateTime @updatedAt
+}
+
+enum ActaType {
+  DELIVERY
+  RETURN
+}
+
+/// A hand-over (DELIVERY) or return (RETURN) document for one assignment of a main item and its linked items.
+model Acta {
+  id           String     @id @default(cuid())
+  type         ActaType
+  /// EQ-2026-0001 (delivery) or DV-2026-0001 (return).
+  number       String     @unique
+  assignmentId String
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+  personId     String
+  person       Person     @relation(fields: [personId], references: [id])
+  /// Frozen snapshot of everything printed (see ActaSnapshot in src/lib/actas.ts).
+  data         Json
+  /// Date printed on the acta: the hand-over or return date.
+  issuedAt     DateTime
+  createdById  String
+  createdBy    User       @relation("ActaAuthor", fields: [createdById], references: [id])
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  /// Signed scan, relative to STORAGE_DIR.
+  signedPath   String?
+  signedName   String?
+  signedMime   String?
+  signedSize   Int?
+  signedAt     DateTime?
+  signedById   String?
+  signedBy     User?      @relation("ActaSignedUploader", fields: [signedById], references: [id])
+  items        ActaItem[]
+
+  @@unique([assignmentId, type])
+  @@index([personId])
+  @@index([signedAt])
+}
+
+/// Items listed on an acta, so a linked item's page finds the acta too.
+model ActaItem {
+  actaId   String
+  acta     Acta   @relation(fields: [actaId], references: [id], onDelete: Cascade)
+  itemId   String
+  item     Item   @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  position Int
+
+  @@id([actaId, itemId])
+  @@index([itemId])
+}
+
+/// Named sequences, e.g. "acta:EQ:2026" -> last number used.
+model Counter {
+  key   String @id
+  value Int
 }

@@ -32,3 +32,8 @@ export function formatDate(date: Date | string | null | undefined): string {
   if (!date) return "—";
   return format(new Date(date), "d MMM yyyy", { locale: es });
 }
+
+/** "11 de diciembre de 2026", for documents. */
+export function formatLongDate(date: Date | string): string {
+  return format(new Date(date), "d 'de' MMMM 'de' yyyy", { locale: es });
+}

@@ -47,3 +47,6 @@ next-env.d.ts
 
 # Importer working folder: holds personal data from the spreadsheets. Never commit.
 /import/
+
+# Uploaded files (signed actas, letterhead): personal data. Never commit.
+/storage/

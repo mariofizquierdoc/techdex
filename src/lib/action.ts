@@ -10,6 +10,8 @@ export type ActionState = {
   fieldErrors?: Record<string, string[] | undefined>;
   /** Bumped on each successful submit so clients can react (close dialog, toast). */
   ts?: number;
+  /** Id of a record the action created, when the client needs it (e.g. to download a generated acta). */
+  id?: string;
 };
 
 export const initialState: ActionState = {};
@@ -18,6 +20,7 @@ const UNIQUE_FIELD_LABEL: Record<string, string> = {
   assetTag: "código",
   serialNumber: "número de serie",
   email: "correo",
+  nationalId: "número de cédula",
   name: "nombre",
 };
 

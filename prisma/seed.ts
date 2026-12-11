@@ -22,6 +22,10 @@ async function main() {
     create: { email: viewerEmail, name: "Lector", role: "VIEWER", passwordHash: await bcrypt.hash(viewerPassword, 10) },
   });
 
+  // Company data printed on actas. The placeholder name (COMPANY_PLACEHOLDER in src/lib/validation.ts) blocks
+  // generating actas until an admin fills in Configuración › Empresa.
+  await db.companySettings.upsert({ where: { id: 1 }, update: {}, create: { id: 1, legalName: "Nombre de la empresa" } });
+
   // Asset tag prefix → category name. Upserted by prefix, so a database seeded
   // with other names (e.g. the earlier English ones) keeps them.
   const categoryNames: [string, string][] = [

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ITEM_STATUSES, OWNERSHIPS, ROLES, SERVICE_STATUSES, SERVICE_TYPES } from "./labels";
+import { ACTA_CONDITIONS, ITEM_STATUSES, OWNERSHIPS, ROLES, SERVICE_STATUSES, SERVICE_TYPES, WORK_MODES } from "./labels";
 import { parseDateInput, toCents } from "./format";
 
 /** Spanish messages for zod's built-in checks (lengths, types, enums, emails). */
@@ -188,6 +188,7 @@ export type NoteInput = z.infer<typeof noteSchema>;
 export const personSchema = z.object({
   name: required("Name", 100),
   jobTitle: optional(100),
+  nationalId: optional(20).transform((v) => v?.toUpperCase()),
   departmentId: optional(),
   branchId: optional(),
   email: required("Email", 200).pipe(z.string().email("Ingrese un correo válido")).transform((v) => v.toLowerCase()),
@@ -290,16 +291,91 @@ const password = z.string().min(8, "La contraseña debe tener al menos 8 caracte
 export const userSchema = z.object({
   name: required("Name", 100),
   email: required("Email", 200).pipe(z.string().email("Ingrese un correo válido")).transform((v) => v.toLowerCase()),
+  jobTitle: optional(100),
   role: z.enum(ROLES),
   password,
 });
 
 export const passwordSchema = z.object({ password });
 
+export const userJobTitleSchema = z.object({ jobTitle: optional(100) });
+
+/** Placeholder written by the seed; actas can't be generated until it is replaced. */
+export const COMPANY_PLACEHOLDER = "Nombre de la empresa";
+
+export const companySchema = z.object({
+  legalName: required("Legal name", 200).refine((v) => v !== COMPANY_PLACEHOLDER, "Ingrese la razón social de la empresa"),
+  ruc: optional(13).pipe(z.string().regex(/^\d{13}$/, "El RUC tiene 13 dígitos").optional()),
+  address: optional(300),
+  city: optional(100),
+  itContact: optional(200),
+});
+export type CompanyInput = z.infer<typeof companySchema>;
+
 export const loginSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
   password: z.string().min(1),
 });
+
+// ---------- Actas ----------
+
+/** Max items on one acta: a PC with its linked monitors, UPS, etc. */
+export const MAX_ACTA_ROWS = 20;
+
+/** Per-item rows arrive as a JSON array in one hidden field, like the specs editor. */
+const jsonRows = <T extends z.ZodTypeAny>(row: T) =>
+  z
+    .string({ required_error: REQUIRED })
+    .transform((v, ctx) => {
+      try {
+        return JSON.parse(v) as unknown;
+      } catch {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Filas no válidas" });
+        return z.NEVER;
+      }
+    })
+    .pipe(z.array(row).min(1, "Agregue al menos un equipo").max(MAX_ACTA_ROWS));
+
+const rowText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .optional()
+    .transform((v) => v || undefined);
+
+export const deliveryActaSchema = z.object({
+  issuedAt: requiredDate("Date"),
+  workMode: z.enum(WORK_MODES, { message: "Elija una modalidad" }).optional().or(z.literal("").transform(() => undefined)),
+  cargador: checkbox,
+  maletin: checkbox,
+  mouse: checkbox,
+  soporte: checkbox,
+  otherAccessories: optional(200),
+  observations: optional(1000),
+  rows: jsonRows(
+    z.object({
+      itemId: z.string().min(1),
+      condition: z.enum(ACTA_CONDITIONS),
+      accessories: rowText(200),
+    }),
+  ),
+});
+export type DeliveryActaInput = z.infer<typeof deliveryActaSchema>;
+
+export const returnActaSchema = z.object({
+  issuedAt: requiredDate("Date"),
+  observations: optional(1000),
+  rows: jsonRows(
+    z.object({
+      itemId: z.string().min(1),
+      returned: z.boolean(),
+      condition: z.enum(ACTA_CONDITIONS).optional(),
+      notes: rowText(300),
+    }),
+  ),
+});
+export type ReturnActaInput = z.infer<typeof returnActaSchema>;
 
 /** Turn FormData into a plain object; skips Next.js internal `$ACTION_*` keys. */
 export function formToObject(formData: FormData): Record<string, string> {
