@@ -11,6 +11,8 @@ import { canDeleteItem } from "@/lib/inventory";
 import { OWNERSHIP_LABEL, locationLabel, locationWithBranch } from "@/lib/labels";
 import { specsEntries, warrantyState } from "@/lib/specs";
 import { timelineInclude, timelineOrder, toTimelineEvent } from "@/lib/timeline";
+import { ActaLinks, ActaTitle, GenerateActaButton } from "../../actas/acta-controls";
+import { actaRefInclude, toActaRef } from "@/lib/acta-refs";
 import { DetachButton, ItemActions } from "./item-actions";
 import { Timeline } from "./timeline";
 
@@ -30,7 +32,10 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
     include: {
       category: true,
       location: locationWithBranch,
-      assignments: { where: { endedAt: null }, include: { person: true, department: true, location: locationWithBranch } },
+      assignments: {
+        where: { endedAt: null },
+        include: { person: true, department: true, location: locationWithBranch, actas: { where: { type: "DELIVERY" }, include: actaRefInclude } },
+      },
       attachedTo: { select: { id: true, assetTag: true, description: true } },
       contract: { select: { id: true, name: true } },
       attached: { orderBy: { assetTag: "asc" }, include: { category: true } },
@@ -41,7 +46,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
   const current = item.assignments[0] ?? null;
 
   // Active people with their current title and last assignment location, to prefill the assign dialog.
-  const [people, departments, locations, attachTargets, deletable] = await Promise.all([
+  const [people, departments, locations, attachTargets, deletable, actas, returnable] = await Promise.all([
     isAdmin
       ? db.person.findMany({
           where: { active: true },
@@ -60,7 +65,28 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
         })
       : [],
     isAdmin ? canDeleteItem(item.id) : false,
+    // Every acta that lists this item, including those of the PC it is linked to.
+    db.acta.findMany({
+      where: { items: { some: { itemId: id } } },
+      orderBy: [{ issuedAt: "desc" }, { number: "desc" }],
+      include: { ...actaRefInclude, person: { select: { id: true, name: true } } },
+    }),
+    // Recent ended hand-overs to a person, newest first, to offer their missing return actas.
+    isAdmin && !item.attachedToId
+      ? db.assignment.findMany({
+          where: { itemId: id, endedAt: { not: null }, personId: { not: null } },
+          orderBy: { endedAt: "desc" },
+          take: 10,
+          include: { person: { select: { name: true } }, actas: { select: { type: true } } },
+        })
+      : [],
   ]);
+  const deliveryActa = current?.actas[0] ?? null;
+  // A return acta is missing for the latest ended hand-over, or for an older one that has a delivery acta;
+  // older hand-overs from before actas existed are left alone.
+  const returnCandidates = returnable.filter(
+    (a, i) => !a.actas.some((x) => x.type === "RETURN") && (i === 0 || a.actas.some((x) => x.type === "DELIVERY")),
+  );
   const holderName = current?.person?.name ?? current?.department?.name ?? null;
 
   const warranty = warrantyState(item.warrantyExpiresAt);
@@ -169,6 +195,23 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
                   <dd>{locationLabel(current.location) ?? "—"}</dd>
                   <dt className="text-muted-foreground">Desde</dt>
                   <dd>{formatDate(current.startedAt)}</dd>
+                  {current.person && !item.attachedToId && (
+                    <>
+                      <dt className="text-muted-foreground">Acta de entrega</dt>
+                      <dd>
+                        {deliveryActa ? (
+                          <div className="grid gap-1.5">
+                            <span className="font-mono text-xs">{deliveryActa.number}</span>
+                            <ActaLinks acta={toActaRef(deliveryActa)} isAdmin={isAdmin} />
+                          </div>
+                        ) : isAdmin ? (
+                          <GenerateActaButton assignmentId={current.id} type="DELIVERY" />
+                        ) : (
+                          <span className="text-muted-foreground">Sin generar</span>
+                        )}
+                      </dd>
+                    </>
+                  )}
                 </dl>
               ) : (
                 <p className="text-sm text-muted-foreground">No está asignado a nadie.</p>
@@ -179,7 +222,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
                   <Link href={`/items/${item.attachedTo.id}`} className="font-mono font-medium text-foreground hover:underline">
                     {item.attachedTo.assetTag}
                   </Link>
-                  ; lo acompaña cuando se reasigna, devuelve o mueve.
+                  ; lo acompaña cuando se reasigna, devuelve o mueve, y figura en sus actas.
                 </p>
               )}
             </CardContent>
@@ -206,6 +249,39 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
                     </li>
                   ))}
                 </ul>
+              </CardContent>
+            </Card>
+          )}
+
+          {(actas.length > 0 || returnCandidates.length > 0) && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Actas</CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-4 text-sm">
+                {returnCandidates.map((a) => (
+                  <div key={a.id} className="grid gap-1.5 rounded-lg border border-dashed p-3">
+                    <p>
+                      Devuelto por <span className="font-medium">{a.person?.name}</span> el {formatDate(a.endedAt)}; falta el acta de
+                      devolución.
+                    </p>
+                    <div>
+                      <GenerateActaButton assignmentId={a.id} type="RETURN" variant="outline" />
+                    </div>
+                  </div>
+                ))}
+                {actas.map((a) => (
+                  <div key={a.id} className="grid gap-1.5">
+                    <p>
+                      <ActaTitle acta={toActaRef(a)} />
+                      <span className="text-muted-foreground"> · </span>
+                      <Link href={`/people/${a.person.id}`} className="hover:underline">
+                        {a.person.name}
+                      </Link>
+                    </p>
+                    <ActaLinks acta={toActaRef(a)} isAdmin={isAdmin} />
+                  </div>
+                ))}
               </CardContent>
             </Card>
           )}

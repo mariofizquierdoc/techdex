@@ -1,4 +1,4 @@
-import type { EventType, ItemStatus, Ownership, Role, ServiceEventType, ServiceStatus, ServiceType } from "@prisma/client";
+import type { ActaType, EventType, ItemStatus, Ownership, Role, ServiceEventType, ServiceStatus, ServiceType } from "@prisma/client";
 
 export const ITEM_STATUSES = ["IN_USE", "IN_STORAGE", "IN_REPAIR", "RETIRED"] as const satisfies readonly ItemStatus[];
 export const ROLES = ["ADMIN", "VIEWER"] as const satisfies readonly Role[];
@@ -117,3 +117,36 @@ export function locationLabel(loc: { name: string; branch: { name: string } } | 
 
 /** Include for a location with its branch, for use with locationLabel. */
 export const locationWithBranch = { include: { branch: { select: { name: true } } } } as const;
+
+export const ACTA_TYPE_LABEL: Record<ActaType, string> = {
+  DELIVERY: "Entrega",
+  RETURN: "Devolución",
+};
+
+/** Condition of an item on an acta. */
+export const ACTA_CONDITIONS = ["NUEVO", "BUENO", "REGULAR", "MALO"] as const;
+export type ActaCondition = (typeof ACTA_CONDITIONS)[number];
+export const ACTA_CONDITION_LABEL: Record<ActaCondition, string> = {
+  NUEVO: "Nuevo",
+  BUENO: "Bueno",
+  REGULAR: "Regular",
+  MALO: "Malo",
+};
+
+export const WORK_MODES = ["PRESENCIAL", "TELETRABAJO", "HIBRIDA"] as const;
+export type WorkMode = (typeof WORK_MODES)[number];
+export const WORK_MODE_LABEL: Record<WorkMode, string> = {
+  PRESENCIAL: "Presencial",
+  TELETRABAJO: "Teletrabajo",
+  HIBRIDA: "Híbrida",
+};
+
+/** Accessory checklist from the company's original acta format. */
+export const ACTA_ACCESSORIES = ["cargador", "maletin", "mouse", "soporte"] as const;
+export type ActaAccessory = (typeof ACTA_ACCESSORIES)[number];
+export const ACTA_ACCESSORY_LABEL: Record<ActaAccessory, string> = {
+  cargador: "Cargador",
+  maletin: "Maletín",
+  mouse: "Mouse",
+  soporte: "Soporte",
+};

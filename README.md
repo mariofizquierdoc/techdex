@@ -36,8 +36,8 @@ interfaz.
 ## Modelo de datos
 - **Sucursal** (Guayaquil, Quito, Cuenca, Manta, Machala) y **Departamento**: listas que se gestionan en
   **Configuración**.
-- **Persona**: alguien que puede tener equipos o servicios a cargo (nombre, correo, departamento, sucursal, cargo
-  actual, activa). Desactive a quienes dejan la empresa; su historial se conserva.
+- **Persona**: alguien que puede tener equipos o servicios a cargo (nombre, correo, cédula o pasaporte, departamento,
+  sucursal, cargo actual, activa). Desactive a quienes dejan la empresa; su historial se conserva.
 - **Ubicación**: un lugar dentro de una sucursal (oficina, piso, bodega), mostrado como "Sucursal › Ubicación".
 - **Categoría**: con un prefijo de código (`LT`, `DT`, `MN`…). Un código vacío se genera como `LT-0001`,
   `LT-0002`…
@@ -59,8 +59,32 @@ interfaz.
 - **Evento del servicio** (`ServiceEvent`): el historial del servicio (creación o importación, responsable, precio,
   renovación, estado, notas).
 
+- **Acta** (`Acta`, `ActaItem`): acta de entrega (`EQ-2026-0001`) o de devolución (`DV-2026-0001`) de una asignación
+  a una persona: el equipo principal y sus equipos vinculados. Guarda una copia fija de todo lo que se imprime y,
+  si se subió, la ruta de la copia firmada.
+- **Empresa** (`CompanySettings`): razón social, RUC, dirección, ciudad, contacto de soporte y membrete de las actas.
+
 Todo cambio de estado, responsable, ubicación o condición pasa por `src/lib/inventory.ts` (equipos) y
 `src/lib/services.ts` (servicios), que registran el evento y actualizan el registro en una sola transacción.
+
+## Actas de entrega y devolución
+1. **Configurar** (una vez, como administrador): complete **Configuración › Empresa** (razón social, RUC, contacto)
+   y suba el membrete: una imagen A4 vertical se imprime detrás de cada página (como el formato de Word); cualquier
+   otra imagen, como un logotipo, se imprime en el encabezado con sus proporciones. En **Usuarios**, defina el
+   cargo de cada administrador; se imprime como quien entrega o recibe. Registre la cédula de cada persona en
+   **Personas** (si falta, el acta deja una línea para escribirla a mano).
+2. **Entrega**: en la ficha del equipo, **Asignación actual › Generar acta de entrega**. Un formulario, ya lleno con
+   los datos del equipo y sus vinculados, pide el estado y los accesorios de cada uno, la modalidad de trabajo y las
+   observaciones. Al guardar se descarga el PDF para imprimir y firmar.
+3. **Firmada**: **Subir acta firmada** (PDF, JPG o PNG, hasta 10 MB). Desde entonces se puede **ver** y
+   **descargar** la copia firmada, y el acta ya no se puede regenerar (para corregirla, quite primero la copia).
+4. **Devolución**: después de **Devolver** el equipo, la tarjeta **Actas** ofrece **Generar acta de devolución**, con
+   el mismo ciclo de descarga y copia firmada.
+
+Las actas solo se generan para asignaciones a personas, desde el equipo principal (un monitor vinculado aparece en
+el acta de su PC). Todos los usuarios, incluidos los lectores (p. ej. Talento Humano), ven y descargan las actas en
+**Actas**, en la ficha del equipo y en la de la persona; solo los administradores las generan y suben. El texto legal
+del acta está en `src/lib/acta-text.ts`.
 
 ## Comandos
 | Comando | Qué hace |
@@ -107,7 +131,9 @@ IP se descarta y solo se cuenta. techdex nunca guarda contraseñas.
 ## Despliegue (intranet en Windows Server)
 1. Instale Node.js LTS y [NSSM](https://nssm.cc).
 2. En la carpeta del proyecto: `npm ci`, cree `.env` (defina `DATABASE_URL="file:./prod.db"`, un `AUTH_SECRET`
-   nuevo, `AUTH_TRUST_HOST=true`, `AUTH_URL` y contraseñas fuertes para el seed), y luego
+   nuevo, `AUTH_TRUST_HOST=true`, `AUTH_URL`, contraseñas fuertes para el seed y `STORAGE_DIR` con una ruta
+   absoluta fuera de la carpeta de la aplicación, p. ej. `D:\techdex-data\storage`, donde la cuenta del servicio
+   pueda escribir), y luego
    `npx prisma migrate deploy`, `npm run db:seed` (solo la primera vez), `npm run build`.
 3. Ejecútelo como servicio: `nssm install techdex "C:\Program Files\nodejs\npm.cmd" "start -- -p 3000"`,
    defina su `AppDirectory` como la carpeta del proyecto y luego `nssm start techdex`.
@@ -118,6 +144,7 @@ Para actualizar: `git pull`, `npm ci`, `npx prisma migrate deploy`, `npm run bui
 En los servidores use `migrate deploy`, nunca `migrate dev` ni `migrate reset`.
 
 ## Respaldos
-Todos los datos están en un solo archivo SQLite (`prisma/dev.db` en local, `prisma/prod.db` en el servidor).
-Respáldelo copiando ese archivo con la aplicación detenida, o con `sqlite3 prod.db ".backup backup.db"` mientras
-está en marcha.
+Los datos están en un archivo SQLite (`prisma/dev.db` en local, `prisma/prod.db` en el servidor) y los archivos
+subidos (actas firmadas y membrete) en la carpeta `STORAGE_DIR` (`./storage` por defecto). Respalde **ambos**:
+copie el archivo de la base con la aplicación detenida, o use `sqlite3 prod.db ".backup backup.db"` mientras está
+en marcha, y copie la carpeta completa. Ambas contienen datos personales; git las ignora.

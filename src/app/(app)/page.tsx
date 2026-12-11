@@ -15,7 +15,7 @@ export default async function DashboardPage() {
   const now = new Date();
   const in90Days = new Date(now.getTime() + 90 * 86_400_000);
   const in30Days = new Date(now.getTime() + 30 * 86_400_000);
-  const [byStatus, byCategory, categories, totalValue, people, warrantySoon, recent, activeServices, renewalsSoon] = await Promise.all([
+  const [byStatus, byCategory, categories, totalValue, people, warrantySoon, recent, activeServices, renewalsSoon, actasPending] = await Promise.all([
     db.item.groupBy({ by: ["status"], _count: true }),
     db.item.groupBy({ by: ["categoryId"], _count: true }),
     db.category.findMany(),
@@ -25,6 +25,7 @@ export default async function DashboardPage() {
     db.itemEvent.findMany({ orderBy: timelineOrder, take: 8, include: timelineInclude }),
     db.service.findMany({ where: { status: { not: "CANCELLED" } }, select: { type: true, costCents: true, billingMonths: true } }),
     db.service.count({ where: { status: { not: "CANCELLED" }, renewsAt: { lte: in30Days } } }),
+    db.acta.count({ where: { signedAt: null } }),
   ]);
 
   const statusCount = Object.fromEntries(byStatus.map((s) => [s.status, s._count]));
@@ -54,6 +55,7 @@ export default async function DashboardPage() {
         <Stat label="Garantías por vencer" value={warrantySoon} hint="Equipos no dados de baja, próximos 90 días" />
         <Stat label="Servicios por mes" value={formatCents(monthlySpend)} hint="Líneas, contratos y licencias activos" href="/services" />
         <Stat label="Renovaciones pendientes" value={renewalsSoon} hint="Vencidas o en los próximos 30 días" href="/services" />
+        <Stat label="Actas pendientes de firma" value={actasPending} hint="Generadas sin copia firmada subida" href="/actas?estado=pendientes" />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

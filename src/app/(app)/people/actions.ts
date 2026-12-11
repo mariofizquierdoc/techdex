@@ -20,6 +20,7 @@ export async function savePersonAction(
       const data = {
         ...parsed,
         jobTitle: parsed.jobTitle ?? null,
+        nationalId: parsed.nationalId ?? null,
         departmentId: parsed.departmentId ?? null,
         branchId: parsed.branchId ?? null,
       };

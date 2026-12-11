@@ -12,6 +12,9 @@ import { SERVICE_TYPE_LABEL } from "@/lib/labels";
 import { ServiceStatusBadge } from "@/components/service-status-badge";
 import { timelineInclude, timelineOrder, toTimelineEvent } from "@/lib/timeline";
 import { Timeline } from "../../items/[id]/timeline";
+import { ActaLinks, ActaStatusBadge, ActaTitle, GenerateActaButton } from "../../actas/acta-controls";
+import { actaRefInclude, toActaRef } from "@/lib/acta-refs";
+import { ACTA_TYPE_LABEL } from "@/lib/labels";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -21,7 +24,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  await requireUser();
+  const user = await requireUser();
+  const isAdmin = user.role === "ADMIN";
 
   const person = await db.person.findUnique({
     where: { id },
@@ -31,8 +35,13 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
       services: { orderBy: { name: "asc" } },
       assignments: {
         orderBy: { startedAt: "desc" },
-        include: { item: { include: { category: true } }, location: true },
+        include: {
+          item: { include: { category: true, attachedTo: { select: { assetTag: true } } } },
+          location: true,
+          actas: { orderBy: { type: "asc" }, select: { id: true, type: true, number: true, signedAt: true } },
+        },
       },
+      actas: { orderBy: [{ issuedAt: "desc" }, { number: "desc" }], include: actaRefInclude },
       events: { orderBy: timelineOrder, include: timelineInclude },
     },
   });
@@ -51,7 +60,9 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
           {!person.active && <Badge variant="outline">Inactiva</Badge>}
         </div>
         <p className="text-muted-foreground">
-          {[person.jobTitle, person.department?.name, person.branch?.name, person.email].filter(Boolean).join(" · ")}
+          {[person.jobTitle, person.department?.name, person.branch?.name, person.email, person.nationalId && `C.I. ${person.nationalId}`]
+            .filter(Boolean)
+            .join(" · ")}
         </p>
       </div>
 
@@ -71,10 +82,11 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                     <TableHead>Equipo</TableHead>
                     <TableHead>Cargo</TableHead>
                     <TableHead>Estado</TableHead>
+                    <TableHead>Acta</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {holding.map(({ id, item: i, jobTitle, location }) => (
+                  {holding.map(({ id, item: i, jobTitle, location, actas }) => (
                     <TableRow key={id}>
                       <TableCell>
                         <Link href={`/items/${i.id}`} className="font-mono font-medium hover:underline">
@@ -88,6 +100,17 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                       <TableCell>{[jobTitle, location?.name].filter(Boolean).join(" · ") || "—"}</TableCell>
                       <TableCell>
                         <StatusBadge status={i.status} />
+                      </TableCell>
+                      <TableCell>
+                        {i.attachedTo ? (
+                          <span className="text-xs text-muted-foreground">Con {i.attachedTo.assetTag}</span>
+                        ) : actas[0] ? (
+                          <ActaCell acta={actas[0]} />
+                        ) : isAdmin ? (
+                          <GenerateActaButton assignmentId={id} type="DELIVERY" variant="outline" />
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -120,6 +143,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                     <TableHead>Código</TableHead>
                     <TableHead>Periodo</TableHead>
                     <TableHead>Cargo</TableHead>
+                    <TableHead>Actas</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -134,6 +158,14 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                         {formatDate(a.startedAt)} – {formatDate(a.endedAt)}
                       </TableCell>
                       <TableCell>{[a.jobTitle, a.location?.name].filter(Boolean).join(" · ") || "—"}</TableCell>
+                      <TableCell>
+                        <div className="grid gap-1">
+                          {a.actas.map((acta) => (
+                            <ActaCell key={acta.id} acta={acta} withType />
+                          ))}
+                          {a.actas.length === 0 && <span className="text-muted-foreground">—</span>}
+                        </div>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -141,6 +173,22 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
             )}
           </CardContent>
         </Card>
+
+        {person.actas.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Actas ({person.actas.length})</CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-4 text-sm">
+              {person.actas.map((a) => (
+                <div key={a.id} className="grid gap-1.5">
+                  <ActaTitle acta={toActaRef(a)} />
+                  <ActaLinks acta={toActaRef(a)} isAdmin={isAdmin} />
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        )}
 
         {person.services.length > 0 && (
           <Card>
@@ -166,5 +214,29 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         )}
       </div>
     </div>
+  );
+}
+
+/** Compact acta status for a table cell; the full controls are in the Actas card. */
+function ActaCell({
+  acta,
+  withType = false,
+}: {
+  acta: { id: string; type: "DELIVERY" | "RETURN"; number: string; signedAt: Date | null };
+  withType?: boolean;
+}) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5 whitespace-nowrap">
+      {withType && <span className="text-xs text-muted-foreground">{ACTA_TYPE_LABEL[acta.type]}</span>}
+      <a
+        href={acta.signedAt ? `/actas/${acta.id}/firmada` : `/actas/${acta.id}/pdf`}
+        target={acta.signedAt ? "_blank" : undefined}
+        rel="noopener"
+        className="font-mono text-xs hover:underline"
+      >
+        {acta.number}
+      </a>
+      <ActaStatusBadge signedAt={acta.signedAt?.toISOString() ?? null} />
+    </span>
   );
 }

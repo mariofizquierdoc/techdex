@@ -4,6 +4,10 @@ import { db } from "@/lib/db";
 export async function resetDb() {
   await db.serviceEvent.deleteMany();
   await db.itemEvent.deleteMany();
+  await db.actaItem.deleteMany();
+  await db.acta.deleteMany();
+  await db.counter.deleteMany();
+  await db.companySettings.deleteMany();
   await db.assignment.deleteMany();
   await db.item.updateMany({ data: { attachedToId: null } });
   await db.item.deleteMany();
