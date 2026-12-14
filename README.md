@@ -120,6 +120,9 @@ Una importación única de `INVENTARIO SISTEMAS.xlsx` y `Lineas, planes y conven
    `npm run import:load` (antes se escribe un respaldo de la base junto a ella). La carga rechaza una base que ya
    tiene equipos o servicios, salvo que se use `--allow-nonempty`.
 
+Para cargar en producción (extraer y revisar en su PC, subir solo el libro revisado y cargarlo en el servidor),
+siga el paso 9B de la [guía de despliegue en AWS Lightsail](docs/despliegue-aws-lightsail.md).
+
 Un libro extraído antes del cambio a español (hojas *Items*, *Services*, *Holders*…; valores como `person:`,
 `storage`, `Owned`, `yes` y categorías en inglés) se sigue cargando sin cambios.
 
