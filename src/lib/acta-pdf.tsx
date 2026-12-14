@@ -3,11 +3,11 @@
 import { Document, Font, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import type { ReactNode } from "react";
 import {
-  LIABILITY,
   RETURN_NOTE,
   SIGNATURES_INTRO,
   deliveryDeclaration,
   holdingPhrase,
+  liability,
   obligations,
   returnStatement,
 } from "./acta-text";
@@ -64,6 +64,7 @@ const s = StyleSheet.create({
   boxMark: { fontFamily: "Helvetica-Bold", fontSize: 7, lineHeight: 1 },
   li: { flexDirection: "row", marginBottom: 2 },
   liNum: { width: 16 },
+  liNumWide: { width: 22 },
   liText: { flex: 1, textAlign: "justify", fontSize: 9.5, lineHeight: 1.35 },
   signs: { flexDirection: "row", marginTop: 22, gap: 30 },
   sign: { flex: 1 },
@@ -212,6 +213,7 @@ function DeliveryActa({ snap, letterhead }: { snap: DeliverySnapshot; letterhead
   const rows = snap.rows;
   const allNew = rows.every((r) => r.condition === "NUEVO");
   const anyNew = rows.some((r) => r.condition === "NUEVO");
+  const terms = liability(snap.company.itContact);
   return (
     <Document title={`Acta de entrega ${snap.number}`} author={company} language="es">
       <Frame letterhead={letterhead}>
@@ -271,14 +273,22 @@ function DeliveryActa({ snap, letterhead }: { snap: DeliverySnapshot; letterhead
         <Text style={s.h2} minPresenceAhead={60}>4. Obligaciones del colaborador</Text>
         <Text style={s.p}>Al firmar esta acta, me comprometo a:</Text>
         {obligations(snap.company.itContact).map((t, i) => (
-          <View key={i} style={s.li}>
+          <View key={i} style={s.li} wrap={false}>
             <Text style={s.liNum}>{i + 1}.</Text>
             <Text style={s.liText}>{t}</Text>
           </View>
         ))}
 
         <Text style={s.h2} minPresenceAhead={60}>5. Responsabilidad</Text>
-        <Text style={s.p}>{LIABILITY}</Text>
+        <Text style={s.p}>{terms.intro}</Text>
+        {terms.items.map((c, i) => (
+          <View key={i} style={s.li} wrap={false}>
+            <Text style={s.liNumWide}>5.{i + 1}</Text>
+            <Text style={s.liText}>
+              <Text style={s.bold}>{c.label}</Text> {c.text}
+            </Text>
+          </View>
+        ))}
 
         <View wrap={false}>
           <Text style={s.h2} minPresenceAhead={60}>6. Firmas</Text>
