@@ -11,7 +11,7 @@ En los ejemplos se usan estos valores. Reemplácelos por los suyos:
 | Valor | Ejemplo |
 |---|---|
 | Dominio de techdex | `techdex.medec.ec` |
-| IP pública de la oficina | `200.0.113.10` |
+| IP pública de la oficina | `203.0.113.10` |
 | Región de AWS | `us-east-1` (N. Virginia) |
 | Bucket de respaldos | `medec-techdex-respaldos` |
 
@@ -22,7 +22,7 @@ Tiempo estimado: 1 a 2 horas la primera vez.
 ## 0. Arquitectura y costos
 
 ```
-Oficina (200.0.113.10) ──HTTPS 443──▶ Lightsail: Ubuntu 24.04
+Oficina (203.0.113.10) ──HTTPS 443──▶ Lightsail: Ubuntu 24.04
                                        ├─ Caddy (HTTPS, certificado automático, filtro de IP)
                                        │    └─▶ techdex en 127.0.0.1:3000 (Node.js, systemd)
                                        ├─ /var/lib/techdex/data/prod.db     (SQLite)
@@ -74,9 +74,9 @@ En **Networking › IPv4 Firewall**, deje exactamente estas reglas:
 
 | Application | Protocol | Port | Restrict to IP address |
 |---|---|---|---|
-| SSH | TCP | 22 | `200.0.113.10` (marque además **Allow Lightsail browser SSH** si quiere usar la terminal del navegador) |
+| SSH | TCP | 22 | `203.0.113.10` (marque además **Allow Lightsail browser SSH** si quiere usar la terminal del navegador) |
 | HTTP | TCP | 80 | Cualquiera (validación de Let's Encrypt y redirección; ver paso 0) |
-| HTTPS | TCP | 443 | `200.0.113.10` |
+| HTTPS | TCP | 443 | `203.0.113.10` |
 
 **IPv6:** Lightsail tiene un firewall IPv6 aparte. En **IPv6 Firewall** borre las reglas de SSH y HTTPS, o desactive IPv6 en la instancia. Si no, el 443 quedaría abierto por IPv6.
 
@@ -250,7 +250,7 @@ curl -sI http://127.0.0.1:3000/login | head -1   # HTTP/1.1 200 OK
 
 ## 7. HTTPS con Caddy
 
-Caddy obtiene y renueva el certificado de Let's Encrypt automáticamente. Instálelo:
+Caddy obtiene y renueva el certificado de Let's Encrypt automáticamente. Es a la vez el proxy inverso hacia techdex, el filtro de IP y la redirección a HTTPS, todo en un `Caddyfile` de pocas líneas; con nginx y Certbot serían dos programas, más configuración y un temporizador de renovación que vigilar. Instálelo:
 
 ```bash
 sudo apt install -y debian-keyring debian-archive-keyring apt-transport-https curl
@@ -264,7 +264,7 @@ Reemplace el contenido de `/etc/caddy/Caddyfile`:
 ```caddyfile
 techdex.medec.ec {
 	# Segunda barrera además del firewall de Lightsail: solo la oficina.
-	@fuera not remote_ip 200.0.113.10
+	@fuera not remote_ip 203.0.113.10
 	respond @fuera "Acceso no permitido" 403
 
 	encode gzip
@@ -282,10 +282,24 @@ Valide la configuración y recargue Caddy:
 ```bash
 sudo caddy validate --config /etc/caddy/Caddyfile
 sudo systemctl reload caddy
-journalctl -u caddy -n 30 --no-pager      # busque "certificate obtained successfully"
 ```
 
-Si el certificado no se obtiene, revise que el DNS ya resuelva (paso 4) y que el puerto 80 esté abierto a todos (paso 3).
+Obtener el certificado tarda unos segundos. Espere un momento y revise:
+
+```bash
+journalctl -u caddy --since "5 min ago" --no-pager | grep -iE "obtained|error|challenge"
+```
+
+Debe aparecer `certificate obtained successfully`. Si solo ve `obtaining certificate`, espere y repita. La primera vez también aparece `creating new account ... no such file or directory`: es normal, Caddy crea su cuenta de Let's Encrypt.
+
+Si el certificado no se obtiene, revise que el DNS ya resuelva (paso 4) y que el puerto 80 esté abierto a todos (paso 3). La advertencia `Caddyfile input is not formatted` es solo de espacios; se quita con `sudo caddy fmt --overwrite /etc/caddy/Caddyfile`.
+
+**Si la página muestra "Acceso no permitido"**, el HTTPS funciona, pero la IP desde la que llega la visita no es la del `Caddyfile`. Para ver qué IP recibe Caddy, cambie temporalmente la línea `respond` por `respond @fuera "Acceso no permitido: {remote_host}" 403`, recargue Caddy y abra la página:
+
+- Una IPv4: póngala en `remote_ip` (y en el firewall del paso 3), si de verdad es la de la oficina.
+- Una IPv6 (con `:`): la visita entra por IPv6. Borre la regla HTTPS del firewall IPv6 (paso 3) o desactive IPv6 en la instancia, y quite el registro AAAA del dominio si existe.
+
+Luego deje la línea `respond` como estaba y recargue Caddy.
 
 ---
 
@@ -315,7 +329,7 @@ Cuando todo funcione, **cambie las contraseñas** de las cuentas iniciales desde
 
 ## 9. Datos
 
-Elija **una** de las dos opciones.
+Elija **una** de las dos opciones, 9A o 9B. La 9C sirve para rehacer una base recién creada.
 
 ### 9A. Trasladar los datos del servidor actual (Windows, intranet)
 
@@ -352,12 +366,100 @@ Haga esto **antes** del paso 6.3. La base y las rutas de los archivos son portab
 
 Las sesiones abiertas en el servidor viejo no sirven en el nuevo, porque el `AUTH_SECRET` es otro. Cada usuario simplemente vuelve a iniciar sesión.
 
-### 9B. Instalación nueva
+### 9B. Instalación nueva: cargar el inventario desde las hojas de cálculo
 
-1. Con `SEED_SAMPLE_DATA="false"`, el seed del paso 6.3 crea solo las cuentas, las categorías, las sucursales, las ubicaciones y los departamentos.
-2. Para cargar las hojas de cálculo existentes, use el importador del README (*Importar las hojas de cálculo*) **en su PC**, contra una base local nueva. Revise el resultado en su PC.
-3. Suba esa base como en 9A, pasos 3 y 4, con el servicio detenido (`sudo systemctl stop techdex`).
-4. Inicie el servicio (`sudo systemctl start techdex`).
+Con `SEED_SAMPLE_DATA="false"`, el seed del paso 6.3 crea solo las cuentas, las categorías, las sucursales, las ubicaciones y los departamentos. El inventario se carga con el importador del README (*Importar las hojas de cálculo*): se extrae y se revisa **en su PC**, y al servidor solo sube el libro revisado, que se carga **en el servidor**. Así se conservan las cuentas de producción, y las hojas de cálculo con datos personales nunca pasan por git.
+
+#### En su PC
+
+1. Prepare la **lista de personas** de todas las sucursales, con las columnas Nombre, Correo, Departamento, Cargo y Sucursal. El correo es obligatorio y debe ser el completo (`usuario@dominio`).
+2. Extraiga el libro de revisión, en la carpeta del proyecto:
+
+   ```powershell
+   npm run import:extract -- --inventory "C:\ruta\INVENTARIO SISTEMAS.xlsx" --lines "C:\ruta\Lineas, planes y convencional.xlsx" --people "C:\ruta\personas.xlsx" --force
+   ```
+
+3. Lea `import\report.md` y edite `import\review.xlsx` como explica el README: cada responsable necesita una correspondencia en la hoja *Responsables*, y los duplicados se resuelven con *Unir a* u *Omitir*.
+4. Pruebe la carga contra una base local **igual a la de producción** (vacía, sin datos de ejemplo). No use `dev.db`, que tiene equipos de ejemplo y la carga la rechazaría:
+
+   ```powershell
+   $env:DATABASE_URL = "file:./import-check.db"; $env:SEED_SAMPLE_DATA = "false"
+   npx prisma migrate deploy
+   npm run db:seed
+   npm run import:load -- --dry-run
+   ```
+
+   Corrija el libro y repita `npm run import:load -- --dry-run` hasta que no haya problemas. Al terminar, cierre PowerShell (o quite las variables con `Remove-Item Env:DATABASE_URL, Env:SEED_SAMPLE_DATA`) y borre la base de prueba: `Remove-Item prisma\import-check.db*`.
+
+#### Subir el libro al servidor
+
+1. En la consola de Lightsail, abra la instancia y pulse **Connect using SSH** (la regla del puerto 22 debe tener **Allow Lightsail browser SSH**, paso 3).
+2. En la terminal del navegador, use el botón de **subir archivo** y elija `import\review.xlsx`. Queda en `/home/ubuntu`. (Con `scp -i techdex-key.pem import\review.xlsx ubuntu@IP_LIGHTSAIL:~/` desde la oficina se llega al mismo punto.)
+3. Muévalo a una carpeta que pueda leer el usuario `techdex` (la carpeta personal de `ubuntu` no se puede leer):
+
+   ```bash
+   sudo install -d -o techdex -g techdex -m 700 /var/lib/techdex/import
+   sudo install -o techdex -g techdex -m 600 ~/review.xlsx /var/lib/techdex/import/review.xlsx && rm ~/review.xlsx
+   ```
+
+#### Cargar en el servidor
+
+```bash
+cd /opt/techdex
+# 1. Simulacro: carga en una copia desechable y muestra lo que haría
+sudo -u techdex npm run import:load -- --file /var/lib/techdex/import/review.xlsx --dry-run
+
+# 2. Carga real, con la aplicación detenida
+sudo systemctl stop techdex
+sudo -u techdex npm run import:load -- --file /var/lib/techdex/import/review.xlsx
+sudo systemctl start techdex
+```
+
+Los cambios del importador quedan a nombre del primer administrador (la cuenta de `SEED_ADMIN_EMAIL`); para otro, añada `--user <correo>`. Antes de cargar, el importador escribe un respaldo junto a la base y muestra su ruta (`Respaldo: …-before-import.db.bak`).
+
+Si la carga se detiene a medias, restaure ese respaldo antes de reintentar:
+
+```bash
+sudo systemctl stop techdex
+sudo -u techdex cp /var/lib/techdex/data/<respaldo>-before-import.db.bak /var/lib/techdex/data/prod.db
+sudo systemctl start techdex
+```
+
+#### Comprobar y limpiar
+
+1. Abra techdex: deben aparecer los equipos, en **Servicios** las líneas y planes, y en el historial de un equipo el evento de importación.
+2. Borre el libro del servidor, y el respaldo previo a la importación cuando ya no lo necesite:
+
+   ```bash
+   sudo rm -r /var/lib/techdex/import
+   sudo rm /var/lib/techdex/data/*-before-import.db.bak
+   ```
+
+3. En su PC, borre la carpeta `import\` o guárdela en un lugar privado: tiene datos personales.
+
+### 9C. Empezar de cero con la base
+
+Úselo solo mientras la base **no tenga datos reales**, por ejemplo si el seed se ejecutó con valores equivocados en el `.env`. Volver a ejecutar el seed no lo corrige: las cuentas que ya existen conservan su contraseña, un correo distinto crea una cuenta más y los datos de ejemplo no se borran.
+
+`/var/lib/techdex` solo es accesible para el usuario `techdex`, por eso todos los comandos se ejecutan con `sudo -u techdex`:
+
+```bash
+sudo systemctl stop techdex
+
+# Aparte la base actual en lugar de borrarla
+sudo -u techdex mkdir -p /var/lib/techdex/data/old
+sudo -u techdex sh -c 'mv /var/lib/techdex/data/prod.db* /var/lib/techdex/data/old/'
+
+# Corrija el .env (SEED_* y SEED_SAMPLE_DATA="false") y cree la base de nuevo
+sudo -u techdex nano /opt/techdex/.env
+cd /opt/techdex
+sudo -u techdex npx prisma migrate deploy
+sudo -u techdex npm run db:seed
+
+sudo systemctl start techdex
+```
+
+No hace falta compilar de nuevo. Cuando haya comprobado el inicio de sesión, borre la copia: `sudo -u techdex rm -r /var/lib/techdex/data/old`.
 
 ---
 
@@ -522,6 +624,7 @@ La aplicación no está disponible durante el `restart`: unos segundos. La compi
 | Espacio en disco | `df -h /` y `du -sh /var/lib/techdex/*` |
 | Último respaldo | `journalctl -u techdex-respaldo -n 5` |
 | Cambió la IP de la oficina | Firewall de Lightsail (paso 3) y `Caddyfile` (paso 7), luego `sudo systemctl reload caddy` |
+| La página dice "Acceso no permitido" | La IP de la visita no es la del `Caddyfile`; ver el final del paso 7 |
 | Alertas | Lightsail › pestaña **Metrics**: cree alarmas de *CPU utilization* y *Status check failures* con aviso por correo |
 
 El certificado HTTPS se renueva solo. Si deja de renovarse, casi siempre es porque se cerró el puerto 80 (paso 3).
