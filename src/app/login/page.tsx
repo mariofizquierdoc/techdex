@@ -1,5 +1,6 @@
 "use client";
 
+import { Brand } from "@/components/brand";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Field, FormError, SubmitButton, useFormAction } from "@/components/form";
@@ -12,7 +13,9 @@ export default function LoginPage() {
     <main className="flex min-h-svh items-center justify-center bg-muted/40 p-4">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle className="text-xl">techdex</CardTitle>
+          <CardTitle>
+            <Brand size="lg" />
+          </CardTitle>
           <CardDescription>Inicie sesión para gestionar el inventario tecnológico.</CardDescription>
         </CardHeader>
         <CardContent>

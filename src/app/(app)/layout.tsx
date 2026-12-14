@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { LogOutIcon, MonitorSmartphoneIcon } from "lucide-react";
+import { LogOutIcon } from "lucide-react";
 import { signOut } from "@/auth";
+import { Brand } from "@/components/brand";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/authz";
@@ -36,9 +37,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="min-h-svh bg-muted/30">
       <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4">
-          <Link href="/" className="flex items-center gap-2 font-semibold">
-            <MonitorSmartphoneIcon className="size-5" />
-            techdex
+          <Link href="/" className="flex items-center" aria-label="techdex de MED-EC, inicio">
+            <Brand />
           </Link>
           <NavLinks links={links} settings={settings} />
           <div className="ml-auto flex items-center gap-3 text-sm">
